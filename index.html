@@ -1,0 +1,4252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Only travel — 旅タイプ診断</title>
+<style>
+/* ===== リセット & 変数 ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --orange:   #FF6B35;
+  --orange-l: #FF8C5A;
+  --orange-bg:#FFF3EE;
+  --blue:     #29B6F6;
+  --blue-l:   #4FC3F7;
+  --blue-bg:  #E8F7FD;
+  --yellow:   #FFD740;
+  --green:    #66BB6A;
+  --bg:       #FFFFFF;
+  --bg-soft:  #FAFAFA;
+  --text:     #1A1A1A;
+  --sub:      #888888;
+  --border:   #EEEEEE;
+  --radius:   16px;
+}
+body {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== スクリーン切り替え ===== */
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ===== ①ウェルカム画面 ===== */
+#welcome {
+  background: linear-gradient(160deg, #FFF8F5 0%, #EAF6FD 100%);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+  position: relative;
+  overflow: hidden;
+}
+.w-deco {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.15;
+  pointer-events: none;
+}
+.w-deco-1 { width: 300px; height: 300px; background: var(--orange); top: -100px; left: -80px; }
+.w-deco-2 { width: 200px; height: 200px; background: var(--blue);   bottom: -60px; right: -60px; }
+.w-deco-3 { width: 120px; height: 120px; background: var(--yellow); top: 40%; right: -30px; }
+
+.w-logo {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  color: var(--orange);
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+.w-title {
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1.2;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+.w-title span { color: var(--orange); }
+.w-sub {
+  font-size: 15px;
+  color: var(--sub);
+  line-height: 1.8;
+  margin-bottom: 40px;
+  max-width: 300px;
+}
+.w-emoji-row {
+  font-size: 36px;
+  margin-bottom: 40px;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  animation: bounce 2s infinite;
+}
+@keyframes bounce {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.btn-start {
+  display: inline-block;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  font-size: 17px;
+  font-weight: 800;
+  padding: 18px 56px;
+  border-radius: 50px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(255,107,53,0.35);
+  letter-spacing: 0.05em;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.btn-start:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(255,107,53,0.45); }
+.w-note { margin-top: 16px; font-size: 12px; color: var(--sub); }
+.w-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  max-width: 360px;
+  margin: 32px auto 0;
+}
+.type-pill {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 30px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+/* ===== ②診断画面 ===== */
+#diagnosis { background: var(--bg-soft); }
+
+.diag-header {
+  background: white;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.diag-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.diag-logo { font-size: 13px; font-weight: 800; color: var(--orange); letter-spacing: 0.15em; }
+.diag-qnum { font-size: 13px; font-weight: 700; color: var(--sub); }
+.diag-qnum span { color: var(--orange); font-size: 18px; }
+
+.progress-outer {
+  background: var(--border);
+  border-radius: 8px;
+  height: 6px;
+  overflow: hidden;
+}
+.progress-inner {
+  background: linear-gradient(90deg, var(--orange), var(--blue));
+  height: 100%;
+  border-radius: 8px;
+  transition: width 0.4s cubic-bezier(.4,0,.2,1);
+}
+
+.diag-body {
+  flex: 1;
+  padding: 28px 20px 120px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* 軸バッジ */
+.axis-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 16px;
+}
+.axis-1 { background: #FFF3EE; color: var(--orange); }
+.axis-2 { background: #E8F7FD; color: var(--blue); }
+.axis-3 { background: #FFF9E6; color: #F0A000; }
+.axis-4 { background: #F0FFF0; color: var(--green); }
+
+.q-card {
+  background: white;
+  border-radius: 24px;
+  padding: 32px 28px;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+  animation: slideIn 0.3s ease;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.q-text {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.55;
+  margin-bottom: 28px;
+  min-height: 60px;
+}
+
+/* 5択ボタン */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--bg-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: left;
+  width: 100%;
+}
+.choice-btn:hover { border-color: var(--orange-l); background: var(--orange-bg); transform: translateX(4px); }
+.choice-btn.selected { border-color: var(--orange); background: var(--orange-bg); }
+.choice-dot {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  flex-shrink: 0;
+  transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.choice-btn.selected .choice-dot {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+.choice-btn.selected .choice-dot::after { content: "✓"; font-size: 11px; color: white; font-weight: 800; }
+.choice-label-wrap { flex: 1; }
+.choice-label { font-size: 14px; font-weight: 700; color: var(--text); }
+.choice-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+.choice-emoji { font-size: 20px; flex-shrink: 0; }
+
+/* 戻るボタン */
+.diag-footer {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: white;
+  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.btn-back {
+  background: none;
+  border: 1.5px solid var(--border);
+  border-radius: 30px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--sub);
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.15s;
+}
+.btn-back:hover { border-color: var(--orange); color: var(--orange); }
+.btn-back:disabled { opacity: 0.35; cursor: default; }
+.q-note { font-size: 12px; color: var(--sub); }
+
+/* ===== ③分析中アニメーション ===== */
+#analyzing {
+  background: linear-gradient(160deg, #1A1A2E 0%, #16213E 100%);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+}
+.ana-icon { font-size: 64px; margin-bottom: 24px; animation: spin 2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ana-title { font-size: 22px; font-weight: 800; color: white; margin-bottom: 12px; }
+.ana-sub { font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 40px; line-height: 1.7; }
+.ana-dots { display: flex; gap: 8px; justify-content: center; }
+.ana-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--orange);
+  animation: dotPulse 1.2s infinite;
+}
+.ana-dot:nth-child(2) { animation-delay: 0.2s; background: var(--blue); }
+.ana-dot:nth-child(3) { animation-delay: 0.4s; background: var(--yellow); }
+@keyframes dotPulse {
+  0%,80%,100% { transform: scale(1); opacity: 0.5; }
+  40% { transform: scale(1.5); opacity: 1; }
+}
+.ana-progress {
+  width: 260px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 8px;
+  height: 4px;
+  margin: 32px auto 0;
+  overflow: hidden;
+}
+.ana-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--orange), var(--blue));
+  border-radius: 8px;
+  animation: fillUp 2s ease forwards;
+}
+@keyframes fillUp { from { width: 0%; } to { width: 100%; } }
+
+/* ===== ④結果画面 ===== */
+#result {
+  background: linear-gradient(160deg, #FFF8F5 0%, #EAF6FD 100%);
+  padding-bottom: 60px;
+}
+.result-hero {
+  text-align: center;
+  padding: 48px 24px 32px;
+  position: relative;
+}
+.result-badge {
+  display: inline-block;
+  background: var(--orange);
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 5px 16px;
+  border-radius: 20px;
+  margin-bottom: 20px;
+}
+.result-type-emoji { font-size: 72px; margin-bottom: 16px; animation: pop 0.5s cubic-bezier(.4,0,.2,1); }
+@keyframes pop {
+  0% { transform: scale(0); opacity: 0; }
+  70% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.result-type-name {
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+.result-type-name span { color: var(--orange); }
+.result-tagline {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.7;
+  max-width: 300px;
+  margin: 0 auto 24px;
+}
+.result-axes {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.axis-tag {
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.result-main {
+  background: white;
+  margin: 0 16px;
+  border-radius: 24px;
+  padding: 28px 24px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+  animation: slideIn 0.5s ease 0.2s both;
+}
+.result-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--orange);
+  margin-bottom: 12px;
+}
+.result-desc {
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--text);
+  margin-bottom: 28px;
+}
+.trait-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.trait-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.trait-icon { font-size: 20px; flex-shrink: 0; }
+.trait-text { font-size: 13px; line-height: 1.6; font-weight: 600; }
+
+/* スコアバー */
+.score-bars { margin-bottom: 8px; }
+.score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.score-label { font-size: 11px; font-weight: 700; color: var(--sub); width: 52px; flex-shrink: 0; }
+.score-bar-wrap { flex: 1; background: var(--border); border-radius: 8px; height: 8px; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: 8px; transition: width 1s ease; }
+.score-bar-fill.bar-a { background: var(--orange); }
+.score-bar-fill.bar-n { background: var(--blue); }
+.score-bar-fill.bar-p { background: #F0A000; }
+.score-bar-fill.bar-i { background: var(--green); }
+.score-val { font-size: 11px; font-weight: 800; width: 30px; text-align: right; flex-shrink: 0; }
+
+.share-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 12px;
+  transition: transform 0.15s;
+  box-shadow: 0 4px 14px rgba(255,107,53,0.3);
+}
+.share-btn:hover { transform: translateY(-2px); }
+
+/* シェアカード */
+.share-card {
+  background: linear-gradient(135deg, #1A1A2E, #16213E);
+  border-radius: 20px;
+  padding: 28px 20px 24px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.share-card-logo {
+  font-size: 11px; font-weight: 800; color: var(--orange);
+  letter-spacing: 0.2em; margin-bottom: 16px;
+}
+.share-card-emoji { font-size: 54px; line-height: 1; margin-bottom: 12px; }
+.share-card-label { font-size: 10px; color: rgba(255,255,255,0.5); font-weight: 700; letter-spacing: 0.12em; margin-bottom: 4px; }
+.share-card-name { font-size: 22px; font-weight: 900; color: white; margin-bottom: 10px; line-height: 1.3; }
+.share-card-tagline { font-size: 12px; color: rgba(255,255,255,0.6); line-height: 1.65; }
+.share-card-axes { display: flex; justify-content: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.share-card-axis { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); }
+
+/* SNSシェアボタン */
+.share-sns-row { display: flex; flex-direction: column; gap: 8px; }
+.share-sns-btn {
+  width: 100%; padding: 14px; border-radius: 12px; border: none;
+  font-size: 14px; font-weight: 800; cursor: pointer; transition: transform 0.15s; font-family: inherit;
+}
+.share-sns-btn:hover { transform: translateY(-1px); }
+.share-sns-btn.x { background: #000; color: white; }
+.share-sns-btn.line { background: #00B900; color: white; }
+.share-sns-btn.copy { background: var(--bg-soft); color: var(--text); border: 1.5px solid var(--border); }
+
+/* 提案画面シェアボタン */
+.prop-share-btn {
+  width: 100%; background: var(--bg-soft); border: 1.5px solid var(--border);
+  color: var(--text); border-radius: 14px; padding: 14px; font-size: 14px;
+  font-weight: 700; cursor: pointer; margin-bottom: 8px; font-family: inherit;
+  transition: border-color 0.15s;
+}
+.prop-share-btn:hover { border-color: var(--orange-l); }
+
+/* トースト通知 */
+.toast {
+  position: fixed; bottom: 88px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: rgba(20,20,20,0.9); color: white;
+  padding: 12px 22px; border-radius: 30px;
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+  opacity: 0; transition: all 0.28s; z-index: 999; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.next-btn {
+  width: 100%;
+  background: white;
+  color: var(--blue);
+  border: 2px solid var(--blue);
+  border-radius: 14px;
+  padding: 15px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 12px;
+  transition: all 0.15s;
+}
+.next-btn:hover { background: var(--blue-bg); }
+.retry-btn {
+  width: 100%;
+  background: none;
+  color: var(--sub);
+  border: none;
+  padding: 12px;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ===== ユーティリティ ===== */
+.mt8 { margin-top: 8px; }
+.mt16 { margin-top: 16px; }
+.mt24 { margin-top: 24px; }
+
+/* ===== ⑤クイック提案画面 ===== */
+#proposal {
+  background: #F7F7F7;
+}
+.prop-header {
+  background: white;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.prop-back {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+.prop-back:hover { background: var(--bg-soft); }
+.prop-logo { font-size: 13px; font-weight: 800; color: var(--orange); letter-spacing: 0.15em; }
+.prop-logo-r { width: 38px; }
+
+/* 理由バナー */
+.prop-reason-banner {
+  margin: 16px 16px 0;
+  background: linear-gradient(135deg, #1A1A2E, #16213E);
+  border-radius: 18px;
+  padding: 20px 20px 20px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.prop-reason-banner::before {
+  content: "🚫";
+  position: absolute;
+  font-size: 80px;
+  right: -10px;
+  top: -10px;
+  opacity: 0.08;
+}
+.prop-reason-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  color: var(--orange);
+  margin-bottom: 6px;
+}
+.prop-reason-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: white;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.prop-reason-title span { color: var(--yellow); }
+.prop-reason-desc {
+  font-size: 12px;
+  color: rgba(255,255,255,0.65);
+  line-height: 1.7;
+}
+
+/* セクションタイトル */
+.prop-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--sub);
+  padding: 20px 16px 8px;
+}
+
+/* メイン提案カード */
+.prop-main-card {
+  margin: 0 16px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 6px 32px rgba(0,0,0,0.12);
+  animation: slideIn 0.4s ease;
+}
+.prop-card-visual {
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.prop-card-visual-emoji {
+  font-size: 72px;
+  position: relative;
+  z-index: 1;
+  animation: pop 0.5s cubic-bezier(.4,0,.2,1);
+}
+.prop-card-visual-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.5));
+}
+.prop-card-visual-bottom {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  padding: 0 20px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.prop-card-location {
+  color: white;
+}
+.prop-card-pref {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+  letter-spacing: 0.06em;
+}
+.prop-card-name {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.prop-rank-badge {
+  background: var(--orange);
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* カード本文 */
+.prop-card-body {
+  background: white;
+  padding: 24px 20px 28px;
+}
+.prop-card-tagline {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+.prop-why-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--orange);
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+}
+.prop-why-text {
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--text);
+  margin-bottom: 20px;
+}
+
+/* ハイライトポイント */
+.prop-points {
+  background: var(--bg-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.prop-point-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.prop-point-item:last-child { margin-bottom: 0; }
+.prop-point-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.prop-point-text { font-size: 12px; line-height: 1.65; color: var(--text); font-weight: 600; }
+
+/* タグ */
+.prop-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 20px;
+}
+.prop-tag {
+  background: var(--orange-bg);
+  color: var(--orange);
+  border: 1px solid #FFCDB8;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 20px;
+}
+
+/* アクセス・予算ストリップ */
+.prop-info-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.prop-info-item {
+  background: var(--bg-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.prop-info-label { font-size: 10px; color: var(--sub); font-weight: 700; letter-spacing: 0.06em; margin-bottom: 3px; }
+.prop-info-val { font-size: 12px; font-weight: 800; color: var(--text); }
+
+/* サブ候補 */
+.prop-sub-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 16px;
+}
+.prop-sub-card {
+  background: white;
+  border-radius: 16px;
+  padding: 16px 14px 18px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: transform 0.15s;
+  border: 2px solid transparent;
+}
+.prop-sub-card:hover { transform: translateY(-3px); border-color: var(--orange-l); }
+.prop-sub-emoji { font-size: 28px; margin-bottom: 8px; }
+.prop-sub-pref { font-size: 10px; color: var(--sub); font-weight: 700; }
+.prop-sub-name { font-size: 16px; font-weight: 900; margin: 2px 0 4px; }
+.prop-sub-desc { font-size: 11px; color: var(--sub); line-height: 1.6; }
+.prop-sub-tag {
+  display: inline-block;
+  margin-top: 8px;
+  background: var(--blue-bg);
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+
+/* CTA */
+.prop-cta-wrap {
+  padding: 24px 16px 48px;
+}
+.prop-cta-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  border: none;
+  border-radius: 16px;
+  padding: 18px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(255,107,53,0.3);
+  transition: transform 0.15s;
+  letter-spacing: 0.03em;
+  margin-bottom: 12px;
+}
+.prop-cta-btn:hover { transform: translateY(-2px); }
+.prop-back-result {
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--sub);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 8px;
+}
+.prop-personalize-btn {
+  width: 100%;
+  background: white;
+  color: var(--green);
+  border: 2px solid var(--green);
+  border-radius: 16px;
+  padding: 15px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 12px;
+  transition: all 0.15s;
+  letter-spacing: 0.03em;
+}
+.prop-personalize-btn:hover { background: #F0FFF0; }
+
+/* ===== ⑥パーソナライズ入力画面 ===== */
+#personalize { background: #F7F7F7; }
+
+/* ステップインジケーター */
+.pers-step-bar {
+  background: white;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.pers-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.pers-logo { font-size: 13px; font-weight: 800; color: var(--orange); letter-spacing: 0.15em; }
+.pers-back { background: none; border: none; font-size: 13px; color: var(--sub); cursor: pointer; font-weight: 600; }
+.pers-back:hover { color: var(--text); }
+
+.step-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+.step-dot-wrap {
+  display: flex;
+  align-items: center;
+}
+.step-dot {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+  background: white;
+  transition: all 0.3s;
+  position: relative;
+}
+.step-dot.active { border-color: var(--orange); color: var(--orange); background: var(--orange-bg); }
+.step-dot.done { border-color: var(--green); color: white; background: var(--green); }
+.step-line {
+  width: 36px; height: 2px;
+  background: var(--border);
+  transition: background 0.3s;
+}
+.step-line.done { background: var(--green); }
+.step-label {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+  margin-top: 6px;
+}
+.step-label span {
+  font-size: 10px;
+  color: var(--sub);
+  font-weight: 600;
+  flex: 1;
+  text-align: center;
+}
+
+/* ボディ */
+.pers-body {
+  padding: 24px 16px 100px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* セクションヘッド */
+.pers-section-head {
+  border-radius: 20px;
+  padding: 22px 20px;
+  margin-bottom: 20px;
+  animation: slideIn 0.3s ease;
+}
+.pers-section-head.good {
+  background: linear-gradient(135deg, #1B5E20, #2E7D32);
+}
+.pers-section-head.bad {
+  background: linear-gradient(135deg, #B71C1C, #C62828);
+}
+.pers-head-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.7);
+  margin-bottom: 6px;
+}
+.pers-head-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: white;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.pers-head-desc {
+  font-size: 12px;
+  color: rgba(255,255,255,0.75);
+  line-height: 1.7;
+}
+
+/* 行き先入力 */
+.pers-place-wrap {
+  background: white;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+.pers-place-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
+  letter-spacing: 0.06em;
+  margin-bottom: 10px;
+}
+.pers-place-input {
+  width: 100%;
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.pers-place-input:focus { border-color: var(--orange); }
+.pers-place-input::placeholder { color: #BBBBBB; }
+
+/* タグカテゴリ */
+.pers-tag-block {
+  background: white;
+  border-radius: 16px;
+  padding: 18px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+}
+.pers-tag-category {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pers-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* タグボタン */
+.tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 30px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  white-space: nowrap;
+}
+.tag-btn:hover { border-color: #AAAAAA; background: white; }
+.tag-btn.selected-good {
+  border-color: var(--green);
+  background: #F0FFF0;
+  color: #1B5E20;
+  font-weight: 700;
+}
+.tag-btn.selected-bad {
+  border-color: #E53935;
+  background: #FFF5F5;
+  color: #B71C1C;
+  font-weight: 700;
+}
+
+/* 選択カウント */
+.pers-count-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: white;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--border);
+}
+.pers-count-label { font-size: 12px; color: var(--sub); font-weight: 600; }
+.pers-count-num { font-size: 15px; font-weight: 800; color: var(--orange); }
+
+/* 次へボタン */
+.pers-next-btn {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 528px;
+  padding: 17px;
+  border-radius: 16px;
+  border: none;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+}
+.pers-next-btn.green-btn {
+  background: linear-gradient(135deg, #2E7D32, #388E3C);
+  color: white;
+}
+.pers-next-btn.red-btn {
+  background: linear-gradient(135deg, #C62828, #D32F2F);
+  color: white;
+}
+.pers-next-btn.orange-btn {
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  box-shadow: 0 6px 20px rgba(255,107,53,0.35);
+}
+.pers-next-btn:hover { transform: translateX(-50%) translateY(-2px); }
+
+/* 分析中（パーソナライズ用） */
+#persAnalyzing {
+  display: none;
+  background: linear-gradient(160deg, #1B5E20 0%, #0D3B14 100%);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+  min-height: 100vh;
+  flex-direction: column;
+}
+#persAnalyzing.active { display: flex; }
+.pers-ana-particles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 32px;
+  max-width: 280px;
+}
+.pers-ana-particle {
+  width: 56px; height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  animation: particlePop 0.4s ease both;
+}
+@keyframes particlePop {
+  from { opacity: 0; transform: scale(0.5) rotate(-10deg); }
+  to   { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.pers-ana-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: white;
+  margin-bottom: 10px;
+}
+.pers-ana-sub {
+  font-size: 13px;
+  color: rgba(255,255,255,0.65);
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+.pers-ana-loading {
+  width: 220px;
+  height: 4px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pers-ana-loading-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #66BB6A, var(--yellow));
+  border-radius: 8px;
+  animation: fillUp 2.2s ease forwards;
+}
+
+/* ===== DNA結果画面 ===== */
+#dnaResult { background: #F7F7F7; }
+
+.dna-header {
+  background: white;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.dna-logo { font-size: 13px; font-weight: 800; color: var(--orange); letter-spacing: 0.15em; }
+
+.dna-hero {
+  background: linear-gradient(135deg, #1A1A2E, #16213E);
+  padding: 32px 20px;
+  text-align: center;
+}
+.dna-hero-badge {
+  display: inline-block;
+  background: rgba(255,215,64,0.2);
+  color: var(--yellow);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 4px 14px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(255,215,64,0.3);
+}
+.dna-title {
+  font-size: 22px;
+  font-weight: 900;
+  color: white;
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+.dna-title span { color: var(--yellow); }
+.dna-sub {
+  font-size: 12px;
+  color: rgba(255,255,255,0.6);
+  margin-bottom: 0;
+}
+
+.dna-body {
+  padding: 20px 16px 100px;
+}
+
+/* 好み要素 */
+.dna-card {
+  background: white;
+  border-radius: 20px;
+  padding: 22px 20px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  animation: slideIn 0.4s ease both;
+}
+.dna-card-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dna-card-title.green { color: var(--green); }
+.dna-card-title.red { color: #E53935; }
+
+.dna-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  transition: all 0.15s;
+}
+.dna-item.good { background: #F0FFF0; }
+.dna-item.bad  { background: #FFF5F5; }
+.dna-item-rank {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+  color: white;
+}
+.dna-item-rank.green { background: var(--green); }
+.dna-item-rank.red   { background: #E53935; }
+.dna-item-label { font-size: 13px; font-weight: 700; flex: 1; }
+.dna-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.dna-mini-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.dna-mini-tag.green { background: #DCFCE7; color: #166534; }
+.dna-mini-tag.red   { background: #FEE2E2; color: #991B1B; }
+.dna-item-content { flex: 1; }
+
+/* インサイト文 */
+.dna-insight-box {
+  background: linear-gradient(135deg, #FFF8F0, #FFF3E0);
+  border: 1.5px solid #FFD0A0;
+  border-radius: 16px;
+  padding: 18px 18px;
+  margin-bottom: 14px;
+}
+.dna-insight-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--orange);
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+}
+.dna-insight-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.75;
+}
+
+/* CTAラップ */
+.dna-cta-wrap {
+  padding: 8px 0 0;
+}
+.dna-cta-main {
+  width: 100%;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  border: none;
+  border-radius: 16px;
+  padding: 18px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(255,107,53,0.3);
+  transition: transform 0.15s;
+  margin-bottom: 12px;
+  letter-spacing: 0.03em;
+}
+.dna-cta-main:hover { transform: translateY(-2px); }
+.dna-cta-sub {
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--sub);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 8px;
+}
+
+/* ===== ボトムナビゲーション ===== */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: white;
+  border-top: 1px solid var(--border);
+  z-index: 100;
+  padding: 6px 0 env(safe-area-inset-bottom, 6px);
+}
+.bottom-nav.visible { display: flex; }
+.bnav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  background: none;
+  gap: 3px;
+}
+.bnav-icon { font-size: 22px; line-height: 1; }
+.bnav-label { font-size: 10px; font-weight: 700; color: var(--sub); }
+.bnav-item.active .bnav-label { color: var(--orange); }
+.bnav-item.active .bnav-icon { filter: saturate(1.5); }
+
+/* ===== ⑧プラン・予約画面 ===== */
+#planScreen { background: #F7F7F7; padding-bottom: 80px; }
+.plan-hero {
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 20px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.plan-hero-emoji {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -60%);
+  font-size: 80px;
+  opacity: 0.4;
+}
+.plan-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 30%, rgba(0,0,0,0.65));
+}
+.plan-hero-content { position: relative; z-index: 1; }
+.plan-hero-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  color: rgba(255,255,255,0.75);
+  letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+.plan-hero-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: white;
+  line-height: 1.2;
+}
+.plan-hero-sub {
+  font-size: 12px;
+  color: rgba(255,255,255,0.7);
+  margin-top: 4px;
+}
+
+/* 日程タブ */
+.plan-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 16px 16px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.plan-tabs::-webkit-scrollbar { display: none; }
+.plan-tab {
+  flex-shrink: 0;
+  padding: 9px 18px;
+  border-radius: 30px;
+  border: 2px solid var(--border);
+  background: white;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sub);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.plan-tab.active {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: white;
+}
+.plan-tab-theme {
+  font-size: 10px;
+  font-weight: 600;
+  display: block;
+  margin-top: 2px;
+  opacity: 0.8;
+}
+
+/* タイムライン */
+.plan-timeline {
+  padding: 16px 16px 0;
+  animation: slideIn 0.3s ease;
+}
+.timeline-item {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 4px;
+  position: relative;
+}
+.timeline-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 48px;
+  flex-shrink: 0;
+}
+.timeline-time {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--orange);
+  text-align: center;
+  white-space: nowrap;
+  padding-top: 14px;
+}
+.timeline-line {
+  width: 2px;
+  flex: 1;
+  background: var(--border);
+  margin-top: 4px;
+  min-height: 20px;
+}
+.timeline-item:last-child .timeline-line { display: none; }
+.timeline-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--orange);
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px var(--orange);
+  flex-shrink: 0;
+  margin-top: 16px;
+}
+.timeline-card {
+  flex: 1;
+  background: white;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+.timeline-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.timeline-icon { font-size: 20px; }
+.timeline-title { font-size: 14px; font-weight: 800; color: var(--text); }
+.timeline-desc { font-size: 12px; color: var(--sub); line-height: 1.65; }
+.timeline-tag {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 20px;
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+.timeline-tag.blue { background: var(--blue-bg); color: var(--blue); }
+.timeline-tag.green { background: #F0FFF0; color: var(--green); }
+
+/* 予約ボタン群 */
+.plan-booking-section {
+  margin: 20px 16px 0;
+  background: white;
+  border-radius: 20px;
+  padding: 20px 18px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+.plan-booking-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--orange);
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+.booking-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 15px;
+  cursor: pointer;
+  margin-bottom: 10px;
+  transition: all 0.15s;
+  text-align: left;
+}
+.booking-btn:hover { border-color: var(--orange-l); background: var(--orange-bg); }
+.booking-btn:last-child { margin-bottom: 0; }
+.booking-btn-icon { font-size: 22px; flex-shrink: 0; }
+.booking-btn-content { flex: 1; }
+.booking-btn-title { font-size: 13px; font-weight: 800; color: var(--text); }
+.booking-btn-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+.booking-btn-arrow { font-size: 16px; color: var(--sub); }
+
+/* チャット微調整 */
+.plan-chat-section {
+  margin: 16px 16px 0;
+  background: white;
+  border-radius: 20px;
+  padding: 20px 18px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+.plan-chat-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--blue);
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.chat-bubble {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  animation: fadeSlideIn 0.25s ease;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.chat-bubble.user { flex-direction: row-reverse; }
+.chat-avatar {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.chat-avatar.ai { background: var(--orange); }
+.chat-text {
+  max-width: 75%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.chat-text.ai {
+  background: var(--bg-soft);
+  color: var(--text);
+  border-radius: 4px 16px 16px 16px;
+}
+.chat-text.user {
+  background: var(--orange);
+  color: white;
+  border-radius: 16px 4px 16px 16px;
+}
+.chat-typing {
+  display: flex;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--bg-soft);
+  border-radius: 4px 16px 16px 16px;
+  width: 60px;
+}
+.chat-typing span {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--sub);
+  animation: dotPulse 1s infinite;
+}
+.chat-typing span:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chat-suggest-btn {
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1.5px solid var(--blue);
+  background: var(--blue-bg);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.chat-suggest-btn:hover { background: var(--blue); color: white; }
+.chat-suggest-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ===== ⑨思い出・マイページ ===== */
+#memoriesScreen { background: #F7F7F7; padding-bottom: 80px; }
+
+.memories-header {
+  background: white;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.memories-logo { font-size: 13px; font-weight: 800; color: var(--orange); letter-spacing: 0.15em; }
+
+/* プロフィールバナー */
+.mem-profile-banner {
+  background: linear-gradient(135deg, #1A1A2E, #16213E);
+  padding: 24px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.mem-profile-emoji {
+  font-size: 48px;
+  width: 72px; height: 72px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mem-profile-type-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--orange);
+  letter-spacing: 0.12em;
+  margin-bottom: 4px;
+}
+.mem-profile-type-name {
+  font-size: 18px;
+  font-weight: 900;
+  color: white;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+.mem-profile-tagline {
+  font-size: 11px;
+  color: rgba(255,255,255,0.6);
+  line-height: 1.6;
+}
+
+/* 統計バー */
+.mem-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+.mem-stat-item {
+  padding: 16px 8px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.mem-stat-item:last-child { border-right: none; }
+.mem-stat-num {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--orange);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.mem-stat-label { font-size: 10px; color: var(--sub); font-weight: 700; }
+
+/* 旅を記録するCTA */
+.mem-record-cta {
+  margin: 16px 16px 0;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform 0.15s;
+  border: none;
+  width: calc(100% - 32px);
+  text-align: left;
+  box-shadow: 0 4px 16px rgba(255,107,53,0.3);
+}
+.mem-record-cta:hover { transform: translateY(-2px); }
+.mem-record-icon { font-size: 36px; flex-shrink: 0; }
+.mem-record-label { font-size: 16px; font-weight: 800; color: white; }
+.mem-record-sub { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 2px; }
+
+/* セクションラベル */
+.mem-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--sub);
+  padding: 20px 16px 8px;
+}
+
+/* 旅の記録カード */
+.mem-trip-list { padding: 0 16px; }
+.mem-trip-card {
+  background: white;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  display: flex;
+  gap: 14px;
+  animation: slideIn 0.3s ease;
+}
+.mem-trip-emoji {
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+.mem-trip-content { flex: 1; }
+.mem-trip-name { font-size: 15px; font-weight: 800; margin-bottom: 2px; }
+.mem-trip-date { font-size: 11px; color: var(--sub); margin-bottom: 6px; }
+.mem-trip-stars { font-size: 14px; letter-spacing: 1px; margin-bottom: 4px; }
+.mem-trip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mem-trip-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+.mem-trip-photo {
+  width: 64px; height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  border: 1.5px solid var(--border);
+}
+
+/* 空の状態 */
+.mem-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--sub);
+}
+.mem-empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+.mem-empty-text { font-size: 14px; font-weight: 600; }
+.mem-empty-sub { font-size: 12px; margin-top: 6px; }
+
+/* 記録モーダル */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 200;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-sheet {
+  background: white;
+  border-radius: 24px 24px 0 0;
+  padding: 24px 20px 40px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 0.3s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.modal-handle {
+  width: 36px; height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+.modal-title { font-size: 18px; font-weight: 800; margin-bottom: 20px; }
+.modal-field { margin-bottom: 16px; }
+.modal-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+  display: block;
+}
+.modal-input {
+  width: 100%;
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.modal-input:focus { border-color: var(--orange); }
+.star-rating {
+  display: flex;
+  gap: 8px;
+}
+.star-btn {
+  font-size: 28px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.1s;
+  filter: grayscale(1) opacity(0.4);
+}
+.star-btn.active { filter: none; transform: scale(1.1); }
+.modal-tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.modal-tag-btn {
+  padding: 7px 12px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.modal-tag-btn.selected {
+  border-color: var(--orange);
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+.photo-upload-area {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  position: relative;
+}
+.photo-upload-area:hover { border-color: var(--orange-l); }
+.photo-upload-area input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.photo-upload-icon { font-size: 32px; margin-bottom: 8px; }
+.photo-upload-text { font-size: 13px; color: var(--sub); font-weight: 600; }
+.photo-preview {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 10px;
+  display: none;
+}
+.modal-save-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--orange), var(--orange-l));
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-top: 20px;
+  box-shadow: 0 4px 16px rgba(255,107,53,0.3);
+}
+.modal-cancel-btn {
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--sub);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 12px;
+  text-decoration: underline;
+  margin-top: 4px;
+}
+</style>
+</head>
+<body>
+
+<!-- ①ウェルカム画面 -->
+<div class="screen active" id="welcome">
+  <div class="w-deco w-deco-1"></div>
+  <div class="w-deco w-deco-2"></div>
+  <div class="w-deco w-deco-3"></div>
+
+  <div class="w-logo">Only Travel</div>
+  <div class="w-emoji-row">✈️ 🗺️ 🏖️ 🏔️</div>
+  <h1 class="w-title">あなただけの<br><span>旅タイプ</span>を<br>知ろう。</h1>
+  <p class="w-sub">
+    50問の診断で、あなたの旅スタイルを<br>
+    16タイプに分類。<br>
+    王道じゃない「刺さる旅先」を提案します。
+  </p>
+
+  <button class="btn-start" onclick="startDiag()">診断スタート ✈️</button>
+  <p class="w-note">全50問 ／ 約3〜5分 ／ 無料</p>
+  <p style="margin-top:20px;font-size:13px;">
+    <span style="color:var(--sub)">診断済みの方 → </span>
+    <button onclick="show('proposal')" style="background:none;border:none;color:var(--orange);font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;">旅先提案を見る</button>
+    &nbsp;／&nbsp;
+    <button onclick="show('memoriesScreen')" style="background:none;border:none;color:var(--blue);font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;">思い出を見る</button>
+  </p>
+
+  <div class="w-types mt24" id="welcomeTypePills">
+    <!-- JS で全16タイプを動的生成 -->
+  </div>
+</div>
+
+<!-- ②診断画面 -->
+<div class="screen" id="diagnosis">
+  <div class="diag-header">
+    <div class="diag-top">
+      <div class="diag-logo">Only Travel</div>
+      <div class="diag-qnum">Q <span id="qNumDisplay">1</span> / 50</div>
+    </div>
+    <div class="progress-outer">
+      <div class="progress-inner" id="progressBar" style="width:2%"></div>
+    </div>
+  </div>
+
+  <div class="diag-body">
+    <div class="axis-badge axis-1" id="axisBadge">🎯 軸1：目的タイプ</div>
+    <div class="q-card" id="qCard">
+      <div class="q-text" id="qText">読み込み中...</div>
+      <div class="choices" id="choicesWrap"></div>
+    </div>
+  </div>
+
+  <div class="diag-footer">
+    <button class="btn-back" id="backBtn" onclick="prevQ()" disabled>← 前へ</button>
+    <div class="q-note" id="footerNote">タップで即座に次の問いへ</div>
+  </div>
+</div>
+
+<!-- ③分析中アニメーション -->
+<div class="screen" id="analyzing">
+  <div class="ana-icon">🔍</div>
+  <div class="ana-title" id="anaTitle">データ分析中...</div>
+  <div class="ana-sub" id="anaSub">あなたの回答パターンを<br>AIが解析しています</div>
+  <div class="ana-dots">
+    <div class="ana-dot"></div>
+    <div class="ana-dot"></div>
+    <div class="ana-dot"></div>
+  </div>
+  <div class="ana-progress"><div class="ana-progress-fill"></div></div>
+</div>
+
+<!-- ⑤クイック提案画面 -->
+<div class="screen" id="proposal">
+  <div class="prop-header">
+    <button class="prop-back" onclick="show('result')">←</button>
+    <div class="prop-logo">Only Travel</div>
+    <div class="prop-logo-r"></div>
+  </div>
+
+  <!-- 理由バナー -->
+  <div class="prop-reason-banner" id="propBanner">
+    <div class="prop-reason-eyebrow">WHY NOT MAJOR CITIES?</div>
+    <div class="prop-reason-title" id="propBannerTitle">東京・大阪・京都は<span>あなたには狭すぎる。</span></div>
+    <div class="prop-reason-desc" id="propBannerDesc">読み込み中...</div>
+  </div>
+
+  <!-- メイン提案 -->
+  <div class="prop-section-label">🏆 あなたへの一押し旅先</div>
+  <div class="prop-main-card" id="propMainCard">
+    <!-- JSで動的生成 -->
+  </div>
+
+  <!-- サブ候補 -->
+  <div class="prop-section-label">🗺️ 他の候補もどうぞ</div>
+  <div class="prop-sub-grid" id="propSubGrid">
+    <!-- JSで動的生成 -->
+  </div>
+
+  <!-- CTA -->
+  <div class="prop-cta-wrap">
+    <button class="prop-cta-btn" onclick="showPlan()">
+      🗓️ この旅の2泊3日プランを作る →
+    </button>
+    <button class="prop-personalize-btn" onclick="showPersonalize()">
+      🧬 過去の旅を入力して精度を上げる
+    </button>
+    <button class="prop-share-btn" onclick="shareProposal()">📣 この旅先をシェアする</button>
+    <button class="prop-back-result" onclick="show('result')">← 診断結果に戻る</button>
+  </div>
+</div>
+
+<!-- ⑥パーソナライズ入力画面 -->
+<div class="screen" id="personalize">
+  <div class="pers-step-bar">
+    <div class="pers-step-top">
+      <button class="pers-back" id="persBackBtn" onclick="persBack()">← 戻る</button>
+      <div class="pers-logo">Only Travel</div>
+      <div style="width:48px"></div>
+    </div>
+    <div class="step-dots">
+      <div class="step-dot-wrap">
+        <div class="step-dot active" id="stepDot1">1</div>
+      </div>
+      <div class="step-line" id="stepLine1"></div>
+      <div class="step-dot-wrap">
+        <div class="step-dot" id="stepDot2">2</div>
+      </div>
+      <div class="step-line" id="stepLine2"></div>
+      <div class="step-dot-wrap">
+        <div class="step-dot" id="stepDot3">✓</div>
+      </div>
+    </div>
+    <div class="step-label">
+      <span>好きな旅</span>
+      <span>合わない旅</span>
+      <span>好みDNA</span>
+    </div>
+  </div>
+
+  <div class="pers-body" id="persBody">
+    <!-- JSで動的生成 -->
+  </div>
+
+  <button class="pers-next-btn green-btn" id="persNextBtn" onclick="persNext()">
+    次へ → 合わなかった旅を教える
+  </button>
+</div>
+
+<!-- パーソナライズ分析中 -->
+<div id="persAnalyzing">
+  <div class="pers-ana-particles" id="persAnaParticles"></div>
+  <div class="pers-ana-title">好みのDNAを抽出中…</div>
+  <div class="pers-ana-sub">選んだタグから<br>あなたの旅の核心を解析しています</div>
+  <div class="pers-ana-loading"><div class="pers-ana-loading-fill"></div></div>
+</div>
+
+<!-- ⑦DNA結果画面 -->
+<div class="screen" id="dnaResult">
+  <div class="dna-header">
+    <button class="prop-back" onclick="show('personalize')">←</button>
+    <div class="dna-logo">Only Travel</div>
+    <div style="width:38px"></div>
+  </div>
+  <div class="dna-hero">
+    <div class="dna-hero-badge">🧬 PREFERENCE DNA</div>
+    <div class="dna-title">あなたの<span>旅の好みDNA</span><br>を解析しました</div>
+    <div class="dna-sub">これで提案精度が大幅にアップします</div>
+  </div>
+  <div class="dna-body">
+    <div id="dnaInsight" class="dna-insight-box" style="display:none">
+      <div class="dna-insight-label">💡 AI INSIGHT</div>
+      <div class="dna-insight-text" id="dnaInsightText"></div>
+    </div>
+    <div class="dna-card" id="dnaGoodCard">
+      <div class="dna-card-title green">✅ あなたを動かす要素</div>
+      <div id="dnaGoodList"></div>
+    </div>
+    <div class="dna-card" id="dnaBadCard">
+      <div class="dna-card-title red">❌ 避けたい条件</div>
+      <div id="dnaBadList"></div>
+    </div>
+    <div class="dna-cta-wrap">
+      <button class="dna-cta-main" onclick="showProposalFromDNA()">
+        🗺️ このDNAで旅先を再提案してもらう →
+      </button>
+      <button class="dna-cta-sub" onclick="show('proposal')">← 提案画面に戻る</button>
+    </div>
+  </div>
+</div>
+
+<!-- ⑧プラン・予約画面 -->
+<div class="screen" id="planScreen">
+  <div class="prop-header">
+    <button class="prop-back" onclick="show('proposal')">←</button>
+    <div class="prop-logo">Only Travel</div>
+    <div class="prop-logo-r"></div>
+  </div>
+  <div class="plan-hero" id="planHero">
+    <div class="plan-hero-emoji" id="planHeroEmoji">🗾</div>
+    <div class="plan-hero-overlay"></div>
+    <div class="plan-hero-content">
+      <div class="plan-hero-eyebrow">📅 おすすめプラン</div>
+      <div class="plan-hero-title" id="planHeroTitle">旅先名</div>
+      <div class="plan-hero-sub" id="planHeroSub">2泊3日モデルプラン</div>
+    </div>
+  </div>
+  <div class="plan-tabs" id="planTabs"></div>
+  <div class="plan-timeline" id="planTimeline"></div>
+  <div class="plan-booking-section">
+    <div class="plan-booking-title">🔖 予約・手配リンク</div>
+    <button class="booking-btn" onclick="openBooking('hotel')">
+      <div class="booking-btn-icon">🏨</div>
+      <div class="booking-btn-content">
+        <div class="booking-btn-title">宿泊を予約する</div>
+        <div class="booking-btn-sub" id="bookingHotelSub">じゃらんで検索する →</div>
+      </div>
+      <div class="booking-btn-arrow">›</div>
+    </button>
+    <button class="booking-btn" onclick="openBooking('transport')">
+      <div class="booking-btn-icon">🚄</div>
+      <div class="booking-btn-content">
+        <div class="booking-btn-title">新幹線・飛行機を予約する</div>
+        <div class="booking-btn-sub" id="bookingTransportSub">Yahoo!路線情報で検索 →</div>
+      </div>
+      <div class="booking-btn-arrow">›</div>
+    </button>
+    <button class="booking-btn" onclick="openBooking('activity')">
+      <div class="booking-btn-icon">🎟️</div>
+      <div class="booking-btn-content">
+        <div class="booking-btn-title">体験・アクティビティを予約する</div>
+        <div class="booking-btn-sub" id="bookingActivitySub">アクティビティジャパンで検索 →</div>
+      </div>
+      <div class="booking-btn-arrow">›</div>
+    </button>
+  </div>
+  <div class="plan-chat-section">
+    <div class="plan-chat-title">💬 プランを調整する</div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-bubble">
+        <div class="chat-avatar ai">🤖</div>
+        <div class="chat-text ai">こんにちは！このプランについて何か調整しましょうか？ご要望があればお気軽にどうぞ。</div>
+      </div>
+    </div>
+    <div class="chat-suggestions" id="chatSuggestions">
+      <button class="chat-suggest-btn" onclick="sendChat('もっとのんびりしたい')">のんびりしたい</button>
+      <button class="chat-suggest-btn" onclick="sendChat('予算を抑えたい')">予算を抑えたい</button>
+      <button class="chat-suggest-btn" onclick="sendChat('グルメ重視にしたい')">グルメ重視に</button>
+      <button class="chat-suggest-btn" onclick="sendChat('1泊2日に変更したい')">1泊2日に変更</button>
+    </div>
+  </div>
+</div>
+
+<!-- ⑨思い出・マイページ -->
+<div class="screen" id="memoriesScreen">
+  <div class="memories-header">
+    <div style="width:38px"></div>
+    <div class="memories-logo">Only Travel</div>
+    <div style="width:38px"></div>
+  </div>
+  <div class="mem-profile-banner">
+    <div class="mem-profile-emoji" id="memProfileEmoji">🐱</div>
+    <div>
+      <div class="mem-profile-type-label">MY TRAVEL TYPE</div>
+      <div class="mem-profile-type-name" id="memTypeName">路地裏の野良猫</div>
+      <div class="mem-profile-tagline" id="memTypeTagline">直感で動き、誰も知らない場所を嗅ぎ分ける都市の旅人。</div>
+    </div>
+  </div>
+  <div class="mem-stats">
+    <div class="mem-stat-item">
+      <div class="mem-stat-num" id="statTripCount">0</div>
+      <div class="mem-stat-label">記録した旅</div>
+    </div>
+    <div class="mem-stat-item">
+      <div class="mem-stat-num" id="statPrefCount">0</div>
+      <div class="mem-stat-label">訪問都道府県</div>
+    </div>
+    <div class="mem-stat-item">
+      <div class="mem-stat-num" id="statAvgRating">-</div>
+      <div class="mem-stat-label">平均評価</div>
+    </div>
+  </div>
+  <button class="mem-record-cta" onclick="openRecordModal()">
+    <div class="mem-record-icon">✈️</div>
+    <div>
+      <div class="mem-record-label">旅を記録する</div>
+      <div class="mem-record-sub">写真・評価・感想をタグで残そう</div>
+    </div>
+  </button>
+  <div class="mem-section-label">📔 旅の記録</div>
+  <div class="mem-trip-list" id="memTripList"></div>
+</div>
+
+<!-- ボトムナビゲーション -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bnav-item" id="bnav-proposal" onclick="bnavGo('proposal')">
+    <div class="bnav-icon">🗺️</div>
+    <div class="bnav-label">旅先提案</div>
+  </button>
+  <button class="bnav-item" id="bnav-planScreen" onclick="bnavGo('planScreen')">
+    <div class="bnav-icon">🗓️</div>
+    <div class="bnav-label">プラン</div>
+  </button>
+  <button class="bnav-item" id="bnav-memoriesScreen" onclick="bnavGo('memoriesScreen')">
+    <div class="bnav-icon">📸</div>
+    <div class="bnav-label">思い出</div>
+  </button>
+</nav>
+
+<!-- 旅を記録するモーダル -->
+<!-- シェアモーダル -->
+<div class="modal-overlay" id="shareModal" onclick="if(event.target===this)closeShareModal()">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="share-card">
+      <div class="share-card-logo">ONLY TRAVEL</div>
+      <div class="share-card-emoji" id="shareCardEmoji">🐱</div>
+      <div class="share-card-label">MY TRAVEL TYPE</div>
+      <div class="share-card-name" id="shareCardName">路地裏の野良猫</div>
+      <div class="share-card-tagline" id="shareCardTagline">直感で動き、誰も知らない場所を嗅ぎ分ける都市の旅人。</div>
+      <div class="share-card-axes" id="shareCardAxes"></div>
+    </div>
+    <div class="share-sns-row">
+      <button class="share-sns-btn x" onclick="shareToX()">𝕏 でシェア</button>
+      <button class="share-sns-btn line" onclick="shareToLine()">LINE でシェア</button>
+      <button class="share-sns-btn copy" onclick="copyShareText()">📋 テキストをコピー</button>
+    </div>
+    <button class="modal-cancel-btn" onclick="closeShareModal()">閉じる</button>
+  </div>
+</div>
+
+<!-- トースト通知 -->
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="recordModal" onclick="if(event.target===this)closeRecordModal()">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">✈️ 旅を記録する</div>
+    <div class="modal-field">
+      <label class="modal-label">📍 旅行先</label>
+      <input class="modal-input" id="recPlace" type="text" placeholder="例：尾道、乳頭温泉郷…" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">📅 旅行した時期</label>
+      <input class="modal-input" id="recDate" type="month" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">⭐ 総合評価</label>
+      <div class="star-rating" id="starRating">
+        <button class="star-btn" onclick="setRating(1)">⭐</button>
+        <button class="star-btn" onclick="setRating(2)">⭐</button>
+        <button class="star-btn" onclick="setRating(3)">⭐</button>
+        <button class="star-btn" onclick="setRating(4)">⭐</button>
+        <button class="star-btn" onclick="setRating(5)">⭐</button>
+      </div>
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">✅ 良かったこと（複数選択可）</label>
+      <div class="modal-tag-grid" id="recGoodTags">
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🌊 海が綺麗だった</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🍜 ご当地グルメ最高</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">♨️ 温泉が最高だった</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🤫 人が少なく静か</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🛁 宿が最高だった</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🏔️ 自然・絶景があった</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">😊 非日常感があった</button>
+        <button class="modal-tag-btn" onclick="toggleRecTag(this)">🗣️ 地元の人と交流</button>
+      </div>
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">📷 写真を追加（任意）</label>
+      <div class="photo-upload-area">
+        <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" />
+        <div class="photo-upload-icon">📷</div>
+        <div class="photo-upload-text">タップして写真を選択</div>
+        <img class="photo-preview" id="photoPreview" />
+      </div>
+    </div>
+    <button class="modal-save-btn" onclick="saveTrip()">保存する</button>
+    <button class="modal-cancel-btn" onclick="closeRecordModal()">キャンセル</button>
+  </div>
+</div>
+
+<!-- ④結果画面 -->
+<div class="screen" id="result">
+  <div class="result-hero">
+    <div class="result-badge">✨ 診断結果</div>
+    <div class="result-type-emoji" id="resEmoji">🐱</div>
+    <div class="result-type-name" id="resName">路地裏の<span>野良猫</span></div>
+    <div class="result-tagline" id="resTagline">直感で動き、誰も知らない場所を嗅ぎ分ける都市の旅人。</div>
+    <div class="result-axes" id="resAxes"></div>
+  </div>
+
+  <div class="result-main">
+    <div class="result-section-title">🧬 あなたの旅スタイル</div>
+    <div class="result-desc" id="resDesc"></div>
+
+    <div class="result-section-title">⚡ あなたあるある</div>
+    <div class="trait-list" id="resTraits"></div>
+
+    <div class="result-section-title mt16">📊 4軸スコア</div>
+    <div class="score-bars" id="resScoreBars"></div>
+
+    <div class="mt24">
+      <button class="share-btn" onclick="shareResult()">📣 シェアして友達と比べる</button>
+      <button class="next-btn" onclick="showProposal()">旅先を提案してもらう →</button>
+      <button class="retry-btn" onclick="resetAll()">もう一度診断する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 50問定義 ==========
+// axis: 1=目的(A体験/R癒し), 2=環境(N自然/U都市), 3=計画(P計画/F自由), 4=消費(C節約/I贅沢)
+// dir: 1=同意→前者スコアUP, -1=同意→後者スコアUP
+const questions = [
+  // 軸1: 目的 (体験 vs 癒し)
+  { axis:1, dir:1,  text:"旅行では「非日常の刺激」「新しい体験」を求める方だ" },
+  { axis:1, dir:-1, text:"旅行から帰ってきたとき「よく休めた」と感じることが一番大事だ" },
+  { axis:1, dir:1,  text:"旅先では未体験のことに積極的に挑戦したい" },
+  { axis:1, dir:-1, text:"旅行中は特に予定を詰め込まず、ゆっくり過ごしたい" },
+  { axis:1, dir:1,  text:"旅先でアクティビティや体験系のプログラムに参加したい" },
+  { axis:1, dir:-1, text:"旅行の目的は「充電すること」であって「消費すること」ではない" },
+  { axis:1, dir:1,  text:"旅行中にハプニングが起きても「それも旅の醍醐味」と楽しめる" },
+  { axis:1, dir:-1, text:"旅行中は早起きして精力的に動き回るより、ゆっくり朝食を楽しみたい" },
+  { axis:1, dir:1,  text:"「何もしない旅行」は物足りないと感じる" },
+  { axis:1, dir:-1, text:"旅行は心身を回復させるためのものだと思う" },
+  { axis:1, dir:1,  text:"旅先で地元の祭りやイベントに飛び込める方だ" },
+  { axis:1, dir:-1, text:"旅行後に「忙しかった」と感じるのは、少し残念だ" },
+  { axis:1, dir:1,  text:"旅行の思い出といえば「何をしたか」が最も鮮明に残る" },
+
+  // 軸2: 環境 (自然 vs 都市)
+  { axis:2, dir:1,  text:"海・山・森などの大自然の中にいると心が落ち着く" },
+  { axis:2, dir:-1, text:"都会のカフェやセレクトショップを巡る旅が好きだ" },
+  { axis:2, dir:1,  text:"テントや山小屋での宿泊も全然アリだと思う" },
+  { axis:2, dir:-1, text:"旅行先では美術館・博物館・劇場などを訪れるのが好きだ" },
+  { axis:2, dir:1,  text:"旅行先では自然の中でのアクティビティをしたい" },
+  { axis:2, dir:-1, text:"旅先では夜の繁華街や飲み屋街も積極的に探索する" },
+  { axis:2, dir:1,  text:"夜景より満天の星空を見たい" },
+  { axis:2, dir:-1, text:"旅先ではホテルやカフェのインテリア・デザインが気になる" },
+  { axis:2, dir:1,  text:"コンクリートに囲まれた都市より、自然豊かな場所の方が好きだ" },
+  { axis:2, dir:-1, text:"旅行先では地域のアートシーンや音楽イベントが気になる" },
+  { axis:2, dir:1,  text:"旅先では温泉や川遊びなど自然を感じる体験をしたい" },
+  { axis:2, dir:-1, text:"街の「雑踏・喧騒・人の多さ」は旅の醍醐味だと思う" },
+  { axis:2, dir:1,  text:"標高の高い場所や秘境が好きだ" },
+
+  // 軸3: 計画 (計画派 vs 自由派)
+  { axis:3, dir:1,  text:"旅行前に時間割のような細かいスケジュールを作る" },
+  { axis:3, dir:-1, text:"「行き当たりばったり」の旅行が一番楽しいと思う" },
+  { axis:3, dir:1,  text:"旅先では「次に行く場所」を事前に決めていないと不安だ" },
+  { axis:3, dir:-1, text:"旅行中に予定外の場所に立ち寄るのが大好きだ" },
+  { axis:3, dir:1,  text:"旅行前にレストランを事前に予約しておく方が安心できる" },
+  { axis:3, dir:-1, text:"旅行の計画を立てることより、現地での即興判断の方が好きだ" },
+  { axis:3, dir:1,  text:"旅行中は「次の移動手段」を常に把握しておきたい" },
+  { axis:3, dir:-1, text:"旅先で地元の人におすすめを聞いて、そのまま行動するのが好きだ" },
+  { axis:3, dir:1,  text:"旅行後に「ちゃんと全部回れた」という達成感が欲しい" },
+  { axis:3, dir:1,  text:"「旅の計画を立てること」自体が旅行の楽しみのひとつだ" },
+  { axis:3, dir:-1, text:"気に入ったら当初の予定を全部捨てて、一箇所に居座ることがある" },
+  { axis:3, dir:1,  text:"旅行では「計画通りに進まないこと」が強いストレスになる" },
+  { axis:3, dir:-1, text:"旅先での直感や「なんか気になる」感覚を最も信頼している" },
+
+  // 軸4: 消費 (コスパ vs 贅沢投資)
+  { axis:4, dir:1,  text:"旅行の宿泊費に多くのお金をかけることは苦手だ" },
+  { axis:4, dir:-1, text:"特別な体験なら、少し高くても惜しまずお金を使える" },
+  { axis:4, dir:-1, text:"旅行中に「高い宿泊費を払ってよかった」と思ったことがある" },
+  { axis:4, dir:1,  text:"旅先のランチは500〜800円程度で十分だと思う" },
+  { axis:4, dir:-1, text:"旅行では交通費を削ってでも宿にお金をかけたい" },
+  { axis:4, dir:1,  text:"安くて地元感のある民宿やゲストハウスが好きだ" },
+  { axis:4, dir:-1, text:"食事は旅行で最も投資すべき体験だと思う" },
+  { axis:4, dir:1,  text:"旅行中に「無駄遣いしたな」と後悔することが多い" },
+  { axis:4, dir:-1, text:"旅行先でしか買えないお土産には財布のひもが緩む" },
+  { axis:4, dir:1,  text:"旅行では常に「コスパ最強」の選択肢を探している" },
+  { axis:4, dir:-1, text:"一生に一度の体験なら、奮発することを厭わない" },
+];
+
+// ========== 16タイプ定義 ==========
+// キー: [A/R][N/U][P/F][C/I]
+const typeMap = {
+  ANPC: {
+    name: "山岳部OBの\n亡霊", emoji: "👻",
+    tagline: "綿密な計画でアウトドアを制覇するが、財布だけは現役学生のまま。",
+    desc: "体験・刺激×自然×計画×節約の組み合わせ。旅の前日から綿密なルートを組み上げ、コスパ最強の登山道具を揃えて挑む。現地では予定表通りに動き、山の頂点に立ったときの達成感が何より好き。",
+    traits: ["🗂️ 旅行前に15ページのしおりを作る", "🎒 パッキングは3日前から完璧に済ませる", "🧾 旅費の領収書を全部とっておく", "⛺ ホテルよりテントが好き"],
+    axes: ["体験派", "自然派", "計画派", "節約派"],
+  },
+  ANPI: {
+    name: "課金制\nインディ・ジョーンズ", emoji: "💎",
+    tagline: "綿密な計画×潤沢な予算で、誰も行けない秘境を制圧する。",
+    desc: "体験・刺激×自然×計画×投資の組み合わせ。世界中の秘境に「次はここ」とピンを立て、プレミアムなガイドツアーや高級テント泊で完全武装。お金も体力も全部出し切る本気の冒険タイプ。",
+    traits: ["📍 GoogleMapsのピンが世界地図を埋め尽くしている", "💳 アドベンチャーツアーは迷わず最上級コースを選ぶ", "🦅 ヘリコプターで降り立てる場所を常に調べている", "🧭 旅行の計画が趣味と仕事の境界線を消している"],
+    axes: ["体験派", "自然派", "計画派", "投資派"],
+  },
+  ANFC: {
+    name: "野生の\n野良ハイカー", emoji: "🦌",
+    tagline: "財布を忘れても方位磁針さえあれば生きていける。",
+    desc: "体験・刺激×自然×自由×節約の組み合わせ。地図を持たずに山に入り、地元のおっちゃんに教えてもらった野道を歩く。安い民宿で出会った旅人と夜通し語り合うのが最高の夜。コスパという言葉を誇りにしている。",
+    traits: ["🗺️ 地図より現地の人の話を信じる", "🍙 コンビニおにぎり片手に絶景を見る", "🤝 SNSより現地の出会いを大事にする", "⛺ 野宿も選択肢のひとつ"],
+    axes: ["体験派", "自然派", "自由派", "節約派"],
+  },
+  ANFI: {
+    name: "気まぐれ\nアドベンチャー富豪", emoji: "🎲",
+    tagline: "思い立ったら翌日に秘境行きのプライベートボートを予約する。",
+    desc: "体験・刺激×自然×自由×投資の組み合わせ。「今日なんか行きたい」の衝動に100万円の予算をつける稀有なタイプ。プランニングより感情の瞬発力で動き、誰も行かない場所に気前よくお金を落とす。",
+    traits: ["🛥️ 衝動でシーカヤックのガイドを半日チャーターする", "🌊 波の高さより現地の空気感で判断する", "💸 旅行の予算上限を「その時の気分」で決める", "🧳 荷物のまとめ方が毎回違う"],
+    axes: ["体験派", "自然派", "自由派", "投資派"],
+  },
+  AUPC: {
+    name: "Google Maps\n完全制覇マン", emoji: "🕵️",
+    tagline: "口コミ4.8以上しか信じない。全スポットにチェックインする義務がある。",
+    desc: "体験・刺激×都市×計画×節約の組み合わせ。事前に行くべき店をスプレッドシートで管理し、最適ルートを分単位で組む。無料スポットや割引情報の収集力が異常に高く、旅の情報量は旅行誌を超える。",
+    traits: ["📊 旅行の計画をスプレッドシートで管理している", "🎫 割引クーポンを旅の前日に全部調べる", "⭐ Googleマップのマイリストが500件超えている", "🗓️ 旅行の1ヶ月前から計画を始める"],
+    axes: ["体験派", "都市派", "計画派", "節約派"],
+  },
+  AUPI: {
+    name: "カルチャー全部盛り\n評論家", emoji: "🍷",
+    tagline: "美術館・劇場・ミシュラン。全部予約して全部制覇する意志の人。",
+    desc: "体験・刺激×都市×計画×投資の組み合わせ。旅先のカルチャーを徹底的に「消化」するために計画を組む。美術館の企画展から予約困難なレストランまで、予算を惜しまず文化体験に全力投資するハイブロータイプ。",
+    traits: ["🎨 旅先の美術館・展覧会は必ず予約して入る", "🍴 ミシュランの星付きレストランは旅の目的になる", "📚 旅行ガイドの読み込みが趣味に近い", "🏛️ 建築を見るために都市を旅する"],
+    axes: ["体験派", "都市派", "計画派", "投資派"],
+  },
+  AUFC: {
+    name: "路地裏の\n野良猫", emoji: "🐈‍⬛",
+    tagline: "路地裏に入ったら最後、帰ってくるのが3時間後になる。",
+    desc: "体験・刺激×都市×自由×節約の組み合わせ。地図を見ずに知らない街を歩き、なぜか面白い場所だけに引き寄せられる天性の都市探索者。500円の立ち食いそばが1万円のランチより旅の記憶に残ると知っている。",
+    traits: ["🐟 地元民しかいない定食屋を本能で見つける", "🚶 「ちょっとこっち」が気づいたら2km歩いている", "💰 旅行費の上限は気分で決まる（大体安い）", "📵 Googleマップを使わずに街を歩く日がある"],
+    axes: ["体験派", "都市派", "自由派", "節約派"],
+  },
+  AUFI: {
+    name: "衝動買いが\n旅のエンジン", emoji: "💳",
+    tagline: "「気づいたら財布が軽くなっている」を旅の豊かさと定義する。",
+    desc: "体験・刺激×都市×自由×投資の組み合わせ。計画は存在しないが予算はある。ふらっと立ち寄った店で衝動的に最高のものを買い、美味しそうな匂いに引き寄せられて気前よく散財する。後悔はほぼない。",
+    traits: ["💳 旅行後のカード明細がいつも予算の2倍になる", "🎁 「これしかない」という直感を信じる買い物をする", "🍰 パティスリーの前を素通りできたことがない", "🛒 お土産の荷物が明らかに重くなって帰る"],
+    axes: ["体験派", "都市派", "自由派", "投資派"],
+  },
+  RNPC: {
+    name: "週末の\n湯治僧", emoji: "🫧",
+    tagline: "土曜の朝に「温泉を予約した」と連絡してくる人。",
+    desc: "癒し・休息×自然×計画×節約の組み合わせ。週末の癒しを最大化するために金曜夜から計画を立てる。日帰り温泉の「コスパ最高施設」リストを常にアップデートし、湯量・泉質・価格のバランスを神のように評価する。",
+    traits: ["♨️ 日帰り温泉の口コミを毎週チェックしている", "🧹 旅行後に「何もしなかった」が最高の報告になる", "🚌 交通費ゼロを目指して時刻表を読む", "💤 旅行の目標が「12時間睡眠」のことがある"],
+    axes: ["癒し派", "自然派", "計画派", "節約派"],
+  },
+  RNPI: {
+    name: "森の贅沢な\n隠者", emoji: "🦋",
+    tagline: "1泊5万円の森の宿を3ヶ月前から予約して、ひたすら「無」になる。",
+    desc: "癒し・休息×自然×計画×投資の組み合わせ。「質の高い癒し」への投資を厭わない。旅先の選定は厳しいが、一度決めたら完璧に計画を立て、静かな森の高級宿で世界から切り離された時間を丁寧に味わう。",
+    traits: ["🌿 「Wi-Fiなし・スマホ圏外」を歓迎できる", "🛁 貸切露天風呂があることが宿選びの絶対条件", "🍽️ 地産地消の会席料理に最高値を払える", "📖 旅先で本を3冊読み切る計画を立てる"],
+    axes: ["癒し派", "自然派", "計画派", "投資派"],
+  },
+  RNFC: {
+    name: "風まかせの\n自然人", emoji: "🍃",
+    tagline: "「どこでもいい、ただ自然の中にいたい」を実現する天才。",
+    desc: "癒し・休息×自然×自由×節約の組み合わせ。目的地は決めない。ただ「自然の中にいる」ことが目的で、その日の気分で山か海かを決める。青春18きっぷと小さなリュックが最高の旅装備だと知っている。",
+    traits: ["🎒 荷物がいつもリュックひとつに収まる", "🌅 日の出を見るために深夜に移動できる", "🍵 地元の農家でもらったお茶を一番の思い出にする", "🚞 鈍行列車での車窓が旅の半分を占める"],
+    axes: ["癒し派", "自然派", "自由派", "節約派"],
+  },
+  RNFI: {
+    name: "高級旅館の\nぼっち上客", emoji: "🥂",
+    tagline: "1人で5万円の部屋に泊まり、誰とも話さず最高に癒される。",
+    desc: "癒し・休息×自然×自由×投資の組み合わせ。衝動的に最高級の宿を予約して、ひとりで完全に「無」になる旅が好き。旅仲間は不要で、最高の景色と風呂と食事があれば完璧。散財に後悔がない。",
+    traits: ["📱 深夜に衝動で高級旅館を予約したことがある", "🛁 一人で露天風呂を何時間も占領する", "🍶 夕食の日本酒ペアリングを全種頼む", "😶 旅先で一言も話さない日が最高になることがある"],
+    axes: ["癒し派", "自然派", "自由派", "投資派"],
+  },
+  RUPC: {
+    name: "予算内\nカフェ巡り探偵", emoji: "🔍",
+    tagline: "コーヒー1杯で3時間粘れる都市型リラックスの達人。",
+    desc: "癒し・休息×都市×計画×節約の組み合わせ。事前に調べ抜いた隠れ家カフェを巡り、お気に入りの椅子でのんびり過ごす。観光スポットよりも「いい空間」を探す嗅覚が鋭く、旅費のほとんどが飲食に消える。",
+    traits: ["☕ 旅先でいいカフェを見つけると3時間は出てこない", "📋 カフェのリストを旅行前に20件以上作る", "🎵 BGMで店のセンスを瞬時に判断できる", "🪑 席の良し悪しにうるさい"],
+    axes: ["癒し派", "都市派", "計画派", "節約派"],
+  },
+  RUPI: {
+    name: "ホテル\nコレクター", emoji: "🗝️",
+    tagline: "旅の目的がホテルそのもの。チェックインが旅のクライマックス。",
+    desc: "癒し・休息×都市×計画×投資の組み合わせ。旅先より先にホテルを選ぶ。デザインホテルやブティックホテルの新規開業を常にチェックし、「泊まる価値のある宿」をコレクションするように旅している。",
+    traits: ["🛎️ ホテルを選んでから旅先の都市を決める", "🛏️ ルームサービスを使って一歩も出ない朝が至福", "📸 ホテルの部屋を撮ることが旅の記録になっている", "🔑 ウェルカムドリンクの質で旅の幸福度が変わる"],
+    axes: ["癒し派", "都市派", "計画派", "投資派"],
+  },
+  RUFC: {
+    name: "昭和の湯煙\nサラリーマン", emoji: "🏮",
+    tagline: "知らない飲み屋で隣の人と仲良くなることが旅の目的。",
+    desc: "癒し・休息×都市×自由×節約の組み合わせ。計画は邪魔。ふらっと入った居酒屋で地元のおじさんと話し込み、おすすめの店をハシゴするのが最高の旅。宿は安くて清潔ならOK。温かい人情が旅の燃料。",
+    traits: ["🍶 旅先で飲み屋のカウンターに座ると謎の情報が集まる", "🗣️ 旅の翌朝には地元の人の連絡先が増えている", "🚶 「なんとなく」でいい場所に辿り着く引き", "🏮 チェーン店より「暖簾」に引き込まれる"],
+    axes: ["癒し派", "都市派", "自由派", "節約派"],
+  },
+  RUFI: {
+    name: "スパ中毒の\nセレブ放浪者", emoji: "💅",
+    tagline: "思い立ったら5つ星ホテルのスパを衝動予約する。",
+    desc: "癒し・休息×都市×自由×投資の組み合わせ。「なんか疲れた」という衝動で最高のスパとホテルを予約し、都市の真ん中で完全なる「無」になる。贅沢に罪悪感を感じないメンタルが旅の最大の武器。",
+    traits: ["💳 疲れた日の夜に衝動でスパを予約する", "🌃 都市の夜景をルームサービスとともに満喫する", "🧖 「何もしない」に最高の投資ができる", "✨ 帰りのタクシーで「完璧だった」とつぶやく"],
+    axes: ["癒し派", "都市派", "自由派", "投資派"],
+  },
+};
+
+// ========== スコア管理 ==========
+// axis1: Aスコア（高いほど体験派）, axis2: Nスコア（高いほど自然派）
+// axis3: Pスコア（高いほど計画派）, axis4: Cスコア（高いほど節約派）
+let scores = { axis1: 0, axis2: 0, axis3: 0, axis4: 0 };
+let currentQ = 0;
+const userAnswers = new Array(50).fill(null);
+
+const choice5 = [
+  { label: "強くそう思う",  sub: "完全に当てはまる",  val: 2, emoji: "😄" },
+  { label: "そう思う",      sub: "だいたい当てはまる", val: 1, emoji: "🙂" },
+  { label: "どちらでもない", sub: "なんとも言えない",   val: 0, emoji: "😐" },
+  { label: "そう思わない",  sub: "あまり当てはまらない", val:-1, emoji: "🤔" },
+  { label: "全くそう思わない", sub: "全く当てはまらない", val:-2, emoji: "😑" },
+];
+
+const axisMeta = {
+  1: { label: "🎯 軸1：目的タイプ",    cls: "axis-1" },
+  2: { label: "🌿 軸2：環境タイプ",    cls: "axis-2" },
+  3: { label: "🗓️ 軸3：計画タイプ",   cls: "axis-3" },
+  4: { label: "💰 軸4：消費タイプ",    cls: "axis-4" },
+};
+
+// ========== 関数 ==========
+function startDiag() {
+  scores = { axis1: 0, axis2: 0, axis3: 0, axis4: 0 };
+  currentQ = 0;
+  userAnswers.fill(null);
+  show('diagnosis');
+  renderQ(0);
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+  updateBottomNav(id);
+  if (id === 'memoriesScreen') renderMemories();
+}
+
+function updateBottomNav(screenId) {
+  const BNAV = new Set(['proposal','planScreen','memoriesScreen','dnaResult','personalize']);
+  const nav = document.getElementById('bottomNav');
+  if (!nav) return;
+  nav.classList.toggle('visible', BNAV.has(screenId));
+  document.querySelectorAll('.bnav-item').forEach(btn => btn.classList.remove('active'));
+  const active = document.getElementById('bnav-' + screenId);
+  if (active) active.classList.add('active');
+}
+
+function renderQ(idx) {
+  const q = questions[idx];
+  const meta = axisMeta[q.axis];
+  const badge = document.getElementById('axisBadge');
+  badge.className = 'axis-badge ' + meta.cls;
+  badge.textContent = meta.label;
+
+  document.getElementById('qNumDisplay').textContent = idx + 1;
+  document.getElementById('progressBar').style.width = ((idx + 1) / 50 * 100) + '%';
+  document.getElementById('backBtn').disabled = idx === 0;
+
+  document.getElementById('qText').textContent = q.text;
+
+  const wrap = document.getElementById('choicesWrap');
+  wrap.innerHTML = choice5.map((c, ci) => `
+    <button class="choice-btn ${userAnswers[idx] === c.val ? 'selected' : ''}"
+            onclick="selectAnswer(${idx}, ${c.val})">
+      <div class="choice-emoji">${c.emoji}</div>
+      <div class="choice-label-wrap">
+        <div class="choice-label">${c.label}</div>
+        <div class="choice-sub">${c.sub}</div>
+      </div>
+      <div class="choice-dot"></div>
+    </button>
+  `).join('');
+
+  // カードのアニメーション再トリガー
+  const card = document.getElementById('qCard');
+  card.style.animation = 'none';
+  void card.offsetWidth;
+  card.style.animation = '';
+}
+
+function selectAnswer(idx, val) {
+  // スコア更新（前の回答があれば引く）
+  const q = questions[idx];
+  const axKey = 'axis' + q.axis;
+  if (userAnswers[idx] !== null) {
+    scores[axKey] -= userAnswers[idx] * q.dir;
+  }
+  userAnswers[idx] = val;
+  scores[axKey] += val * q.dir;
+
+  // 次へ
+  setTimeout(() => {
+    if (idx + 1 < 50) {
+      const next = idx + 1;
+      currentQ = next;
+      // 10問ごとに分析演出（10, 20, 30, 40問目の後）
+      if (next % 10 === 0 && next < 50) {
+        showAnalyzing(next);
+      } else {
+        renderQ(next);
+      }
+    } else {
+      showFinalAnalyzing();
+    }
+  }, 280);
+}
+
+function prevQ() {
+  if (currentQ > 0) {
+    const q = questions[currentQ];
+    if (userAnswers[currentQ] !== null) {
+      scores['axis' + q.axis] -= userAnswers[currentQ] * q.dir;
+      userAnswers[currentQ] = null;
+    }
+    currentQ--;
+    renderQ(currentQ);
+  }
+}
+
+const analyzeMessages = [
+  { title: "最初の10問を分析中…",   sub: "あなたの「旅の目的」を<br>パターン認識しています" },
+  { title: "前半20問を分析中…",      sub: "あなたが惹かれる「旅の環境」を<br>解析しています" },
+  { title: "30問突破！分析中…",      sub: "あなたの「計画スタイル」の<br>特徴が浮かび上がってきました" },
+  { title: "あと少し！最終分析中…",  sub: "あなたの「旅への投資スタイル」を<br>判定しています" },
+];
+
+function showAnalyzing(nextIdx) {
+  const msgIdx = Math.floor(nextIdx / 10) - 1;
+  const msg = analyzeMessages[msgIdx] || analyzeMessages[0];
+  document.getElementById('anaTitle').textContent = msg.title;
+  document.getElementById('anaSub').innerHTML = msg.sub;
+
+  // プログレスバーのアニメーション再トリガー
+  const fill = document.querySelector('.ana-progress-fill');
+  fill.style.animation = 'none';
+  void fill.offsetWidth;
+  fill.style.animation = '';
+
+  show('analyzing');
+  setTimeout(() => {
+    show('diagnosis');
+    renderQ(nextIdx);
+  }, 2200);
+}
+
+function showFinalAnalyzing() {
+  document.getElementById('anaTitle').textContent = "最終判定中…";
+  document.getElementById('anaSub').innerHTML = "50問のすべての回答から<br>あなたの旅タイプを割り出しています";
+  const fill = document.querySelector('.ana-progress-fill');
+  fill.style.animation = 'none';
+  void fill.offsetWidth;
+  fill.style.animation = '';
+  show('analyzing');
+  setTimeout(showResult, 2400);
+}
+
+function calcType() {
+  const a1 = scores.axis1 >= 0 ? 'A' : 'R'; // 体験/癒し
+  const a2 = scores.axis2 >= 0 ? 'N' : 'U'; // 自然/都市
+  const a3 = scores.axis3 >= 0 ? 'P' : 'F'; // 計画/自由
+  const a4 = scores.axis4 >= 0 ? 'C' : 'I'; // 節約/投資
+  return a1 + a2 + a3 + a4;
+}
+
+function showResult() {
+  const key = calcType();
+  const type = typeMap[key] || typeMap['AUFC'];
+
+  document.getElementById('resEmoji').textContent = type.emoji;
+  document.getElementById('resName').innerHTML = type.name.replace('\n', '<br>');
+  document.getElementById('resTagline').textContent = type.tagline;
+
+  // 軸タグ
+  const axColors = ['axis-1','axis-2','axis-3','axis-4'];
+  document.getElementById('resAxes').innerHTML = type.axes.map((a, i) =>
+    `<span class="axis-tag ${axColors[i]}">${a}</span>`
+  ).join('');
+
+  document.getElementById('resDesc').textContent = type.desc;
+
+  document.getElementById('resTraits').innerHTML = type.traits.map(t =>
+    `<div class="trait-item"><div class="trait-icon">${t.split(' ')[0]}</div><div class="trait-text">${t.substring(t.indexOf(' ')+1)}</div></div>`
+  ).join('');
+
+  // スコアバー
+  const rawScores = [
+    { label: "体験性", val: scores.axis1, cls: "bar-a", range: 26 },
+    { label: "自然度", val: scores.axis2, cls: "bar-n", range: 26 },
+    { label: "計画性", val: scores.axis3, cls: "bar-p", range: 26 },
+    { label: "節約度", val: scores.axis4, cls: "bar-i", range: 24 },
+  ];
+  document.getElementById('resScoreBars').innerHTML = rawScores.map(s => {
+    const pct = Math.round(((s.val + s.range) / (s.range * 2)) * 100);
+    return `
+      <div class="score-row">
+        <div class="score-label">${s.label}</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar-fill ${s.cls}" style="width:${pct}%"></div>
+        </div>
+        <div class="score-val">${pct}%</div>
+      </div>
+    `;
+  }).join('');
+
+  show('result');
+}
+
+function resetAll() {
+  scores = { axis1: 0, axis2: 0, axis3: 0, axis4: 0 };
+  currentQ = 0;
+  userAnswers.fill(null);
+  show('welcome');
+}
+
+// ========== パーソナライズ タグデータ ==========
+const goodTags = [
+  {
+    category: "🌿 景色・自然",
+    group: "nature",
+    tags: ["🌊 海が綺麗だった", "🏔️ 山の絶景があった", "🌟 満天の星空を見た", "♨️ 温泉の湯質が最高", "🌸 桜・紅葉に感動した", "🌅 夕日・朝日が美しかった", "🌿 森・緑が豊かだった", "💧 渓流・滝が良かった"],
+  },
+  {
+    category: "🍽️ 食・グルメ",
+    group: "food",
+    tags: ["🦀 海鮮が新鮮だった", "🍜 ご当地グルメが最高", "🍶 地酒・地ビールが良かった", "🍰 スイーツが充実していた", "💰 食事のコスパが最強だった", "🐄 ブランド肉・高級食材を楽しめた"],
+  },
+  {
+    category: "🎯 体験・アクティビティ",
+    group: "activity",
+    tags: ["🤿 アクティビティが楽しかった", "🏺 工芸・文化体験ができた", "🗣️ 地元の人と交流できた", "🎭 予定外の発見があった", "📚 歴史・学びが深かった", "🐾 珍しい生き物に出会えた"],
+  },
+  {
+    category: "🏨 宿・施設",
+    group: "stay",
+    tags: ["🛁 宿・旅館が最高だった", "🌃 部屋からの眺望が良かった", "😴 ゆっくり休めた", "🎨 ホテルのデザインが好きだった"],
+  },
+  {
+    category: "✨ 雰囲気・感覚",
+    group: "vibe",
+    tags: ["🤫 人が少なく静かだった", "😊 非日常感があった", "🚶 まちあるきが楽しかった", "📸 写真映えが良かった", "🌈 ワクワクし続けられた"],
+  },
+];
+
+const badTags = [
+  {
+    category: "👥 混雑・雰囲気",
+    group: "crowd",
+    tags: ["👥 人が多すぎた", "🏪 商業的・観光地化しすぎ", "⏳ 待ち時間が長かった", "🌐 外国人向けすぎた", "😰 落ち着けなかった"],
+  },
+  {
+    category: "🚶 移動・ペース",
+    group: "access",
+    tags: ["😩 移動が疲れた", "🔀 乗り換えが多すぎた", "⏩ スケジュールが詰まりすぎた", "🐢 交通が不便だった"],
+  },
+  {
+    category: "😶 内容・期待値",
+    group: "content",
+    tags: ["😶 思ったより普通だった", "🔁 似たような場所ばかり", "📉 コスパが悪かった", "⚡ やることが少なすぎた"],
+  },
+  {
+    category: "🛏️ 宿・食事",
+    group: "facility",
+    tags: ["🛏️ 宿が期待外れだった", "🍽️ 食事が口に合わなかった", "💸 値段に見合わなかった"],
+  },
+  {
+    category: "🔋 感覚・状況",
+    group: "feeling",
+    tags: ["🔋 リフレッシュできなかった", "🤝 同行者とペースが合わなかった", "🌧️ 天気に恵まれなかった", "📱 記憶に残らなかった"],
+  },
+];
+
+// グループ名 → 日本語ラベル
+const groupLabel = {
+  nature:   "絶景・自然体験",
+  food:     "食・グルメ",
+  activity: "アクティビティ・文化",
+  stay:     "宿の質・リゾート感",
+  vibe:     "静けさ・非日常感",
+  crowd:    "混雑した観光地",
+  access:   "詰め込み・長距離移動",
+  content:  "期待外れ・情報不足",
+  facility: "施設・食事の質",
+  feeling:  "疲労・ペース不一致",
+};
+
+// ========== パーソナライズ 状態 ==========
+let persStep = 1; // 1=good, 2=bad
+const selectedGoodTags = new Set();
+const selectedBadTags  = new Set();
+let goodPlace = '';
+let badPlace  = '';
+
+function showPersonalize() {
+  persStep = 1;
+  selectedGoodTags.clear();
+  selectedBadTags.clear();
+  goodPlace = '';
+  badPlace  = '';
+  updateStepUI(1);
+  renderPersStep(1);
+  show('personalize');
+}
+
+function updateStepUI(step) {
+  const dots  = [document.getElementById('stepDot1'), document.getElementById('stepDot2'), document.getElementById('stepDot3')];
+  const lines = [document.getElementById('stepLine1'), document.getElementById('stepLine2')];
+
+  dots.forEach((d, i) => {
+    d.className = 'step-dot';
+    if (i + 1 < step) d.classList.add('done');
+    else if (i + 1 === step) d.classList.add('active');
+  });
+  lines.forEach((l, i) => {
+    l.className = 'step-line';
+    if (i + 1 < step) l.classList.add('done');
+  });
+
+  const btn = document.getElementById('persNextBtn');
+  if (step === 1) {
+    btn.textContent = '次へ → 合わなかった旅を教える';
+    btn.className = 'pers-next-btn green-btn';
+  } else if (step === 2) {
+    btn.textContent = '🧬 好みDNAを解析する';
+    btn.className = 'pers-next-btn red-btn';
+  }
+}
+
+function renderPersStep(step) {
+  const body  = document.getElementById('persBody');
+  const isGood = step === 1;
+  const tagData = isGood ? goodTags : badTags;
+  const selected = isGood ? selectedGoodTags : selectedBadTags;
+  const selectedClass = isGood ? 'selected-good' : 'selected-bad';
+  const placeholderVal = isGood ? goodPlace : badPlace;
+
+  const sectionHtml = `
+    <div class="pers-section-head ${isGood ? 'good' : 'bad'}">
+      <div class="pers-head-eyebrow">STEP ${step} OF 2</div>
+      <div class="pers-head-title">${isGood ? '「最高だった旅」を<br>教えてください' : '「合わなかった旅」を<br>教えてください'}</div>
+      <div class="pers-head-desc">${isGood
+        ? '行き先を入力し、なぜ最高だったかをタグで選んでください。\n複数選択OKです。'
+        : 'どんな点が合いませんでしたか？\nタグで選ぶだけでOKです。'
+      }</div>
+    </div>
+
+    <div class="pers-place-wrap">
+      <div class="pers-place-label">${isGood ? '✈️ どこに行きましたか？（任意）' : '🌏 どこに行きましたか？（任意）'}</div>
+      <input class="pers-place-input"
+             id="persPlaceInput"
+             type="text"
+             placeholder="${isGood ? '例：沖縄、屋久島、金沢…' : '例：東京ディズニーランド、京都…'}"
+             value="${placeholderVal}"
+             oninput="${isGood ? 'goodPlace' : 'badPlace'} = this.value" />
+    </div>
+
+    <div class="pers-count-bar">
+      <span class="pers-count-label">${isGood ? '✅ 選んだタグ数' : '❌ 選んだタグ数'}</span>
+      <span class="pers-count-num" id="persCountNum">${selected.size} 個</span>
+    </div>
+
+    ${tagData.map(block => `
+      <div class="pers-tag-block">
+        <div class="pers-tag-category">${block.category}</div>
+        <div class="pers-tags-row">
+          ${block.tags.map(tag => `
+            <button class="tag-btn ${selected.has(tag) ? selectedClass : ''}"
+                    onclick="toggleTag('${tag.replace(/'/g, "\\'")}', ${isGood})">
+              ${tag}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('')}
+  `;
+
+  body.innerHTML = sectionHtml;
+  body.style.animation = 'none';
+  void body.offsetWidth;
+  body.style.animation = '';
+  window.scrollTo(0, 0);
+}
+
+function toggleTag(tag, isGood) {
+  const set = isGood ? selectedGoodTags : selectedBadTags;
+  const cls = isGood ? 'selected-good' : 'selected-bad';
+
+  if (set.has(tag)) {
+    set.delete(tag);
+  } else {
+    set.add(tag);
+  }
+
+  // ボタンの見た目更新
+  document.querySelectorAll('.tag-btn').forEach(btn => {
+    if (btn.textContent.trim() === tag) {
+      btn.className = 'tag-btn' + (set.has(tag) ? ' ' + cls : '');
+    }
+  });
+
+  // カウント更新
+  const countEl = document.getElementById('persCountNum');
+  if (countEl) countEl.textContent = set.size + ' 個';
+}
+
+function persBack() {
+  if (persStep === 1) {
+    show('proposal');
+  } else {
+    persStep = 1;
+    updateStepUI(1);
+    renderPersStep(1);
+  }
+}
+
+function persNext() {
+  if (persStep === 1) {
+    persStep = 2;
+    updateStepUI(2);
+    renderPersStep(2);
+  } else {
+    startPersAnalyze();
+  }
+}
+
+// ========== パーソナライズ 分析 ==========
+function startPersAnalyze() {
+  // 分析中画面表示
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const ana = document.getElementById('persAnalyzing');
+  ana.classList.add('active');
+  window.scrollTo(0, 0);
+
+  // 選んだタグをパーティクル表示
+  const allSelected = [...selectedGoodTags, ...selectedBadTags].slice(0, 8);
+  const colors = ['#2E7D32','#388E3C','#C62828','#D32F2F','#F57F17','#1565C0','#6A1B9A','#00838F'];
+  const bgColors = ['rgba(46,125,50,0.3)','rgba(56,142,60,0.3)','rgba(198,40,40,0.3)','rgba(211,47,47,0.3)','rgba(245,127,23,0.3)','rgba(21,101,192,0.3)','rgba(106,27,154,0.3)','rgba(0,131,143,0.3)'];
+
+  const particles = document.getElementById('persAnaParticles');
+  particles.innerHTML = allSelected.map((tag, i) => `
+    <div class="pers-ana-particle" style="background:${bgColors[i % bgColors.length]}; animation-delay:${i * 0.08}s">
+      ${tag.split(' ')[0]}
+    </div>
+  `).join('');
+
+  // ローディングアニメーション再トリガー
+  const fill = ana.querySelector('.pers-ana-loading-fill');
+  fill.style.animation = 'none';
+  void fill.offsetWidth;
+  fill.style.animation = '';
+
+  setTimeout(showDNAResult, 2600);
+}
+
+// ========== DNA結果 生成 ==========
+function showDNAResult() {
+  document.getElementById('persAnalyzing').classList.remove('active');
+
+  // グループ別集計（好き）
+  const goodGroupCount = {};
+  selectedGoodTags.forEach(tag => {
+    goodTags.forEach(block => {
+      if (block.tags.includes(tag)) {
+        goodGroupCount[block.group] = (goodGroupCount[block.group] || []);
+        goodGroupCount[block.group].push(tag);
+      }
+    });
+  });
+
+  // グループ別集計（合わない）
+  const badGroupCount = {};
+  selectedBadTags.forEach(tag => {
+    badTags.forEach(block => {
+      if (block.tags.includes(tag)) {
+        badGroupCount[block.group] = (badGroupCount[block.group] || []);
+        badGroupCount[block.group].push(tag);
+      }
+    });
+  });
+
+  // 上位3グループ
+  const topGood = Object.entries(goodGroupCount)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 3);
+  const topBad  = Object.entries(badGroupCount)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 3);
+
+  // 好みDNAリスト（好き）
+  const goodHTML = topGood.length > 0
+    ? topGood.map(([group, tags], i) => `
+        <div class="dna-item good">
+          <div class="dna-item-rank green">${i + 1}</div>
+          <div class="dna-item-content">
+            <div class="dna-item-label">${groupLabel[group] || group}</div>
+            <div class="dna-item-tags">
+              ${tags.slice(0,3).map(t => `<span class="dna-mini-tag green">${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('')
+    : '<div style="font-size:13px;color:#999;padding:8px 0">タグが選ばれませんでした</div>';
+
+  // 好みDNAリスト（合わない）
+  const badHTML = topBad.length > 0
+    ? topBad.map(([group, tags], i) => `
+        <div class="dna-item bad">
+          <div class="dna-item-rank red">${i + 1}</div>
+          <div class="dna-item-content">
+            <div class="dna-item-label">${groupLabel[group] || group}</div>
+            <div class="dna-item-tags">
+              ${tags.slice(0,3).map(t => `<span class="dna-mini-tag red">${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('')
+    : '<div style="font-size:13px;color:#999;padding:8px 0">タグが選ばれませんでした</div>';
+
+  document.getElementById('dnaGoodList').innerHTML = goodHTML;
+  document.getElementById('dnaBadList').innerHTML  = badHTML;
+
+  // インサイト文生成
+  const insightBox  = document.getElementById('dnaInsight');
+  const insightText = document.getElementById('dnaInsightText');
+  if (topGood.length > 0 || topBad.length > 0) {
+    const goodLabel = topGood[0] ? groupLabel[topGood[0][0]] : null;
+    const badLabel  = topBad[0]  ? groupLabel[topBad[0][0]]  : null;
+    const place1    = goodPlace || '最高だった旅先';
+    const place2    = badPlace  || '合わなかった旅先';
+
+    let insight = '';
+    if (goodLabel && badLabel) {
+      insight = `「${place1}」で感じた「${goodLabel}」の感動と、「${place2}」での「${badLabel}」への不満。この2つの情報から、あなたが本当に求める旅先の条件が見えてきました。次の提案は、この好みDNAをもとに組み直します。`;
+    } else if (goodLabel) {
+      insight = `「${place1}」で感じた「${goodLabel}」の体験が、あなたの旅の原動力であることがわかりました。この要素を最大化できる旅先を優先的に提案します。`;
+    } else {
+      insight = `「${place2}」での「${badLabel}」の経験から、あなたが避けるべき条件が明確になりました。この条件を外した旅先を優先的に提案します。`;
+    }
+    insightText.textContent = insight;
+    insightBox.style.display = 'block';
+  } else {
+    insightBox.style.display = 'none';
+  }
+
+  show('dnaResult');
+}
+
+// ========== DNA タグ → スコア調整マップ ==========
+const goodTagBoost = {
+  '🌊 海が綺麗だった':      { axis2: +2 },                    // → 自然派
+  '🍜 ご当地グルメ最高':    { axis1: +1 },                    // → 体験派
+  '♨️ 温泉が最高だった':   { axis1: -2, axis2: +1 },         // → 癒し派＋自然派
+  '🤫 人が少なく静か':      { axis3: -1 },                    // → 自由派（混雑回避）
+  '🛁 宿が最高だった':      { axis4: -2 },                    // → 投資派
+  '🏔️ 自然・絶景があった':  { axis2: +2 },                    // → 自然派
+  '😊 非日常感があった':    { axis1: +1 },                    // → 体験派
+  '🗣️ 地元の人と交流':     { axis3: -1 },                    // → 自由派（計画外の出会い）
+};
+const badTagBoost = {
+  '👥 人が多すぎた':            { axis3: -2 },               // → 自由派（人混み回避）
+  '🏪 商業的・観光地化しすぎ':   { axis3: -2 },               // → 自由派
+  '⏳ 待ち時間が長かった':       { axis3: -1 },               // → 自由派
+  '😰 落ち着けなかった':        { axis1: -2 },               // → 癒し派
+  '😩 移動が疲れた':             { axis1: -1 },               // → 癒し派
+  '😶 思ったより普通だった':     { axis1: +1 },               // → 体験派（もっと刺激を）
+  '📉 コスパが悪かった':         { axis4: +2 },               // → 節約派
+  '🛏️ 宿が期待外れだった':      { axis4: -1 },               // → 投資派（宿にもっとお金を）
+  '🔋 リフレッシュできなかった': { axis1: -2 },               // → 癒し派
+  '🌐 外国人向けすぎた':         { axis3: -1 },               // → 自由派（ローカル志向）
+};
+
+// DNA反映済みの旅タイプキー（提案・プラン画面で使用）
+let dnaAdjustedKey = null;
+
+function showProposalFromDNA() {
+  // 現在のスコアをコピーして調整
+  const adj = { ...scores };
+
+  selectedGoodTags.forEach(tag => {
+    const boost = goodTagBoost[tag];
+    if (boost) Object.keys(boost).forEach(ax => { adj[ax] = (adj[ax] || 0) + boost[ax]; });
+  });
+  selectedBadTags.forEach(tag => {
+    const boost = badTagBoost[tag];
+    if (boost) Object.keys(boost).forEach(ax => { adj[ax] = (adj[ax] || 0) + boost[ax]; });
+  });
+
+  // 調整後のタイプキーを算出
+  const originalKey = calcType();
+  dnaAdjustedKey =
+    (adj.axis1 >= 0 ? 'A' : 'R') +
+    (adj.axis2 >= 0 ? 'N' : 'U') +
+    (adj.axis3 >= 0 ? 'P' : 'F') +
+    (adj.axis4 >= 0 ? 'C' : 'I');
+
+  const changed = originalKey !== dnaAdjustedKey;
+  showProposal(changed
+    ? `🧬 あなたの旅の好みを反映して、提案先が「${(proposals[dnaAdjustedKey] || proposals['AUFC']).main.name}」に更新されました！`
+    : '🧬 あなたの好みは現在の旅タイプと一致していました。提案はそのままです。'
+  );
+}
+
+function bnavGo(id) {
+  if (id === 'planScreen' && !currentPlanKey) { showProposal(); return; }
+  show(id);
+}
+
+// ========== トースト通知 ==========
+function showToast(msg, duration = 2600) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+// ========== シェア機能 ==========
+function getShareText(mode) {
+  const key = calcType();
+  const type = typeMap[key] || typeMap['AUFC'];
+  const typeName = type.name.replace('\n', '');
+  if (mode === 'proposal') {
+    const dest = (planData[key] || planData['AUFC']).dest;
+    return `Only Travelが私の旅タイプ「${typeName}」${type.emoji}に提案した旅先は「${dest}」でした！\n#OnlyTravel #旅タイプ診断`;
+  }
+  return `私の旅タイプは「${typeName}」でした！${type.emoji}\n${type.tagline}\n\n#OnlyTravel #旅タイプ診断`;
+}
+
+function shareResult() {
+  const key = calcType();
+  const type = typeMap[key] || typeMap['AUFC'];
+  if (navigator.share) {
+    navigator.share({ title: 'Only Travel — 旅タイプ診断', text: getShareText('result') }).catch(() => {});
+    return;
+  }
+  // モーダルを更新して表示
+  document.getElementById('shareCardEmoji').textContent = type.emoji;
+  document.getElementById('shareCardName').textContent  = type.name.replace('\n', ' ');
+  document.getElementById('shareCardTagline').textContent = type.tagline;
+  const axColors = ['#FF6B35','#4DB6E4','#4CAF7D','#A78BFA'];
+  document.getElementById('shareCardAxes').innerHTML = type.axes.map((a, i) =>
+    `<span class="share-card-axis" style="background:${axColors[i]}22;color:${axColors[i]}">${a}</span>`
+  ).join('');
+  document.getElementById('shareModal').classList.add('open');
+}
+
+function shareProposal() {
+  const text = getShareText('proposal');
+  if (navigator.share) {
+    navigator.share({ title: 'Only Travel', text }).catch(() => {});
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => showToast('📋 コピーしました！SNSに貼り付けてシェアしよう'));
+}
+
+function closeShareModal() {
+  document.getElementById('shareModal').classList.remove('open');
+}
+
+function shareToX() {
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(getShareText('result'))}`, '_blank');
+}
+
+function shareToLine() {
+  window.open(`https://line.me/R/msg/text/?${encodeURIComponent(getShareText('result'))}`, '_blank');
+}
+
+function copyShareText() {
+  navigator.clipboard.writeText(getShareText('result')).then(() => {
+    showToast('📋 コピーしました！SNSに貼り付けてシェアしよう');
+    closeShareModal();
+  });
+}
+
+// ========== 予約リンク ==========
+function openBooking(type) {
+  const key = currentPlanKey || calcType();
+  const dest = (planData[key] || planData['AUFC']).dest;
+  const urls = {
+    hotel:     `https://www.jalan.net/kw/keyword/?keyword=${encodeURIComponent(dest)}`,
+    transport: `https://transit.yahoo.co.jp/search/result?to=${encodeURIComponent(dest)}`,
+    activity:  `https://www.ajtours.jp/?keyword=${encodeURIComponent(dest)}`,
+  };
+  window.open(urls[type], '_blank');
+}
+
+// ========== ウェルカム画面：全16タイプを動的表示 ==========
+function initWelcomeTypes() {
+  const el = document.getElementById('welcomeTypePills');
+  if (!el || typeof typeMap === 'undefined') return;
+  // シャッフルして全16タイプ表示
+  const keys = Object.keys(typeMap).sort(() => Math.random() - 0.5);
+  el.innerHTML = keys.map(k =>
+    `<div class="type-pill">${typeMap[k].emoji} ${typeMap[k].name.replace('\n', '')}</div>`
+  ).join('');
+}
+// スクリプトはbody末尾なのでDOMは確実に存在する
+initWelcomeTypes();
+
+// ========== プランデータ（16タイプ対応） ==========
+// d: [{label, theme, items:[{time,icon,title,desc,tag}]}]
+const planData = {
+  AUFC: { dest:'尾道', pref:'広島県', emoji:'🐱', bg:'linear-gradient(160deg,#37474F,#546E7A)',
+    d:[
+      { label:'DAY 1', theme:'到着・路地散策',
+        items:[
+          {time:'13:00',icon:'🚄',title:'尾道駅に到着',desc:'新幹線「新尾道」→在来線で尾道駅へ。荷物はコインロッカーへ。',tag:'移動'},
+          {time:'14:00',icon:'🐱',title:'猫の細道を探索',desc:'千光寺公園下の石畳を気の向くままに歩く。招き猫アート100体以上。',tag:'散策'},
+          {time:'16:00',icon:'☕',title:'古民家カフェでひと休み',desc:'尾道珈琲と尾道プリンを堪能。坂の途中で海が見える席を確保。',tag:'カフェ'},
+          {time:'18:30',icon:'🍜',title:'夕食：尾道ラーメン',desc:'背脂醤油の尾道ラーメン。地元行列店は18時前入りが鉄則。',tag:'グルメ'},
+          {time:'21:00',icon:'🏨',title:'古民家宿でチェックイン',desc:'「LOG」や坂の上のゲストハウスなど個性的な宿が揃う。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'千光寺・向島',
+        items:[
+          {time:'07:30',icon:'🌅',title:'早朝の尾道水道を眺める',desc:'人が少ない朝の堤防。向こう岸の向島との細い水道が朝日に光る。',tag:'絶景'},
+          {time:'09:00',icon:'🚡',title:'千光寺ロープウェイ',desc:'頂上展望台から瀬戸内海と島々を一望。往復760円。',tag:'観光'},
+          {time:'11:00',icon:'📚',title:'尾道文学館・志賀直哉旧居',desc:'坂道沿いにある文豪の旧居。縁側からの景色が作品の舞台になった。',tag:'文化'},
+          {time:'13:00',icon:'⛵',title:'渡船で向島へ',desc:'片道100円の渡船で対岸の向島へ。自転車レンタルして島を1周。',tag:'体験'},
+          {time:'18:00',icon:'🍶',title:'夕食：地元の居酒屋',desc:'尾道水道を眺めながら地産の海鮮と広島の酒。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'朝市・帰路',
+        items:[
+          {time:'08:00',icon:'🐟',title:'尾道朝市',desc:'地元の朝市で焼きたてのたこ天・練り物を食べ歩き。',tag:'グルメ'},
+          {time:'10:00',icon:'🛍️',title:'お土産・最後のカフェ',desc:'尾道帆布・デニムポーチ・尾道ラーメン土産を購入。',tag:'買い物'},
+          {time:'12:00',icon:'🚄',title:'帰路へ',desc:'新幹線で東京方面なら約3時間。旅の余韻に浸りながら。',tag:'移動'},
+        ]},
+    ]},
+  AUPI: { dest:'直島', pref:'香川県', emoji:'🎨', bg:'linear-gradient(160deg,#4527A0,#5E35B1)',
+    d:[
+      { label:'DAY 1', theme:'到着・地中美術館',
+        items:[
+          {time:'10:00',icon:'🚢',title:'高松港からフェリーで直島へ',desc:'高松港から約50分。宮浦港に到着したら赤かぼちゃがお出迎え。',tag:'移動'},
+          {time:'12:00',icon:'🍜',title:'ランチ：島カフェで地産ランチ',desc:'島の食材を使ったランチボックス。穏やかな瀬戸内を眺めながら。',tag:'グルメ'},
+          {time:'13:30',icon:'🏛️',title:'地中美術館（要予約）',desc:'安藤忠雄設計の地下空間。モネの睡蓮が自然光の中で見られる唯一の美術館。',tag:'アート'},
+          {time:'16:00',icon:'🟡',title:'ベネッセハウス周辺を散策',desc:'草間彌生の南瓜・野外アート群を歩いて巡る。夕日の海をバックに映える。',tag:'アート'},
+          {time:'19:00',icon:'🏨',title:'ベネッセハウスにチェックイン',desc:'美術館と一体化したホテル。閉館後の作品独占が最大の贅沢。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'家プロジェクト・豊島',
+        items:[
+          {time:'07:00',icon:'🌅',title:'早朝の美術館を独占',desc:'宿泊者特典で朝の開館前に静寂の美術館を歩ける。',tag:'絶景'},
+          {time:'09:00',icon:'🏘️',title:'家プロジェクト巡り',desc:'古民家をアート作品に変えたプロジェクト7棟。順路通りに巡ると半日かかる。',tag:'アート'},
+          {time:'13:00',icon:'🚢',title:'豊島へ渡る',desc:'直島から定期船で豊島へ。豊島美術館（棚田を見下ろす白い建物）は必見。',tag:'移動'},
+          {time:'14:30',icon:'🌿',title:'豊島美術館',desc:'建物そのものが作品。床の穴から水が湧き出し空気と混ざり合う体験。',tag:'アート'},
+          {time:'18:00',icon:'🍴',title:'夕食：豊島の魚介グリル',desc:'地元の漁師が経営する小さな食堂。海の幸と夕焼けが最高の組み合わせ。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'李禹煥美術館・帰路',
+        items:[
+          {time:'09:00',icon:'🎭',title:'李禹煥美術館',desc:'韓国の巨匠・李禹煥とANDO建築の共鳴。余白と静寂の美術体験。',tag:'アート'},
+          {time:'11:00',icon:'☕',title:'宮浦のカフェで振り返り',desc:'旅の最後に島のコーヒーを。今回見たアートを頭の中で整理する時間。',tag:'カフェ'},
+          {time:'12:30',icon:'🚢',title:'フェリーで高松港へ',desc:'帰りのフェリーでも瀬戸内の島々が見える。',tag:'移動'},
+        ]},
+    ]},
+  ANPC: { dest:'八ヶ岳山麓', pref:'長野県', emoji:'⛰️', bg:'linear-gradient(160deg,#4A5568,#2D3748)',
+    d:[
+      { label:'DAY 1', theme:'移動・観音平アプローチ',
+        items:[
+          {time:'10:30',icon:'🚄',title:'小淵沢駅に到着',desc:'新宿から特急あずさで約2時間。駅レンタカーで観音平方面へ。',tag:'移動'},
+          {time:'12:30',icon:'🍱',title:'ランチ：地元の山岳食堂',desc:'登山前のエネルギー補給。信州ジビエカレーか山賊焼き定食。',tag:'グルメ'},
+          {time:'14:00',icon:'🥾',title:'編笠山日帰りトレッキング',desc:'観音平から往復5〜6時間。山頂から権現岳・赤岳の連なりが見える。',tag:'登山'},
+          {time:'18:30',icon:'♨️',title:'温泉で回復',desc:'富士見温泉「ゆーとろん水神の杜」で疲れた筋肉をほぐす。',tag:'温泉'},
+          {time:'20:00',icon:'🏕️',title:'山小屋・ペンションにチェックイン',desc:'観音平周辺のペンションは夕食付き8,000円〜。満天の星空が無料。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'赤岳・稜線歩き',
+        items:[
+          {time:'05:00',icon:'🌄',title:'早朝出発：赤岳へアタック',desc:'美濃戸口から行者小屋ルートで赤岳（2,899m）を目指す。',tag:'登山'},
+          {time:'11:00',icon:'🏔️',title:'赤岳山頂',desc:'八ヶ岳最高峰。360度のパノラマ。富士山・南アルプス・北アルプスが同時に見える。',tag:'絶景'},
+          {time:'14:00',icon:'🍵',title:'行者小屋でコーヒー',desc:'山小屋のコーヒーとカレーが下山前の最高のご褒美。',tag:'休憩'},
+          {time:'17:00',icon:'🏡',title:'ペンションに帰着',desc:'山小屋泊か美濃戸口付近の宿に戻り連泊。',tag:'宿泊'},
+        ]},
+      { label:'DAY 3', theme:'天狗岳・帰路',
+        items:[
+          {time:'07:00',icon:'⛰️',title:'天狗岳（2,646m）',desc:'唐沢鉱泉から往復4時間。東天狗・西天狗の双子峰。稜線が美しい。',tag:'登山'},
+          {time:'12:00',icon:'🛒',title:'道の駅こぶちさわで土産',desc:'信州味噌・八ヶ岳ジャム・地ビールを購入。',tag:'買い物'},
+          {time:'14:00',icon:'🚄',title:'小淵沢駅から帰路',desc:'特急あずさで新宿へ。3日間の達成感を反芻しながら。',tag:'移動'},
+        ]},
+    ]},
+  ANPI: { dest:'知床半島', pref:'北海道', emoji:'🦅', bg:'linear-gradient(160deg,#1A472A,#2D6A4F)',
+    d:[
+      { label:'DAY 1', theme:'到着・クルーズ予約',
+        items:[
+          {time:'11:00',icon:'✈️',title:'女満別空港に到着',desc:'羽田から約1時間55分。レンタカーで知床ウトロへ約1時間。',tag:'移動'},
+          {time:'13:30',icon:'🦊',title:'知床五湖トレッキング',desc:'高架木道（無料）で1湖・2湖を巡る。ヒグマの痕跡を探しながら歩く。',tag:'自然'},
+          {time:'16:00',icon:'🛥️',title:'知床岬クルーズ予約確認',desc:'翌日のプレミアムクルーズを確認。荒波の日は欠航なので早めに連絡。',tag:'準備'},
+          {time:'19:00',icon:'🦀',title:'夕食：流氷ガニと海鮮丼',desc:'ウトロ近辺の漁師直営店で北海道最高峰の海鮮を堪能。',tag:'グルメ'},
+          {time:'21:00',icon:'🏨',title:'知床の宿にチェックイン',desc:'露天風呂付きの宿で流氷の時期なら海を望む温泉体験。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'知床岬クルーズ・カムイワッカ',
+        items:[
+          {time:'08:00',icon:'🛥️',title:'知床岬クルーズ出発',desc:'断崖絶壁・ヒグマ・流氷を船上から観察。ガイド付き5時間コース。',tag:'クルーズ'},
+          {time:'14:00',icon:'🌊',title:'カムイワッカ湯の滝',desc:'温泉が滝として流れる奇跡の場所。裸足で川床を登っていく。',tag:'秘境'},
+          {time:'17:00',icon:'🦌',title:'知床峠で野生動物観察',desc:'エゾシカ・キタキツネが道路脇に普通に現れる。夕暮れ時が最高。',tag:'自然'},
+          {time:'19:30',icon:'🍺',title:'夕食：ジンギスカンと地ビール',desc:'北海道のジンギスカンは本州の3倍美味い。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'羅臼・帰路',
+        items:[
+          {time:'07:00',icon:'🐳',title:'羅臼でホエールウォッチング',desc:'6〜8月はシャチ・マッコウクジラが出現。朝のツアーが狙い目。',tag:'体験'},
+          {time:'11:00',icon:'🏪',title:'羅臼の道の駅',desc:'昆布・鮭トバ・いくら醤油漬けをお土産に。',tag:'買い物'},
+          {time:'14:00',icon:'✈️',title:'女満別空港で帰路',desc:'知床の原生的な体験を胸に刻みながら帰る。',tag:'移動'},
+        ]},
+    ]},
+  ANFC: { dest:'五島列島', pref:'長崎県', emoji:'⛵', bg:'linear-gradient(160deg,#1565C0,#1976D2)',
+    d:[
+      { label:'DAY 1', theme:'到着・福江島散策',
+        items:[
+          {time:'10:00',icon:'🚢',title:'長崎港からフェリーで福江島へ',desc:'高速船なら約1時間35分。気分で乗る船を選んでいい。',tag:'移動'},
+          {time:'12:30',icon:'🍜',title:'ランチ：五島うどん（地獄炊き）',desc:'五島灘の焼きあごだしで締めるうどん。500円の最高の一杯。',tag:'グルメ'},
+          {time:'14:00',icon:'🏯',title:'石田城跡・福江城下町',desc:'海に面した珍しい城跡。周辺の路地を気の向くままに歩く。',tag:'散策'},
+          {time:'16:30',icon:'🌊',title:'高浜海水浴場',desc:'透明度20m超。日本の水浴場88選。夕方の光が最も海が輝く時間帯。',tag:'自然'},
+          {time:'19:00',icon:'🏠',title:'民宿にチェックイン',desc:'漁師民宿の夕食が驚くほど豪勢。五島牛・五島の魚介が並ぶ。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'教会巡り・フェリー乗り継ぎ',
+        items:[
+          {time:'09:00',icon:'⛪',title:'頭ヶ島天主堂',desc:'世界遺産。石積みの珍しい天主堂。無人島に渡るフェリーあり。',tag:'世界遺産'},
+          {time:'11:30',icon:'🚢',title:'気分で中通島へ渡る',desc:'フェリーを乗り継いで隣の島へ。時刻表は確認するが、計画は立てない。',tag:'移動'},
+          {time:'13:30',icon:'⛪',title:'青砂ヶ浦天主堂',desc:'中通島の丘の上に立つ赤レンガの美しい教会。',tag:'世界遺産'},
+          {time:'15:00',icon:'🤿',title:'矢堅目公園でシュノーケル',desc:'透明度の高い海。地元の漁師に場所を聞いて潜る。',tag:'体験'},
+          {time:'19:00',icon:'🏠',title:'中通島の民宿に連泊',desc:'地元のおじちゃんと語り合う夜が旅の醍醐味。',tag:'宿泊'},
+        ]},
+      { label:'DAY 3', theme:'最後の島・帰路',
+        items:[
+          {time:'08:00',icon:'🌅',title:'朝焼けの海を眺める',desc:'民宿の縁側から五島灘を眺める朝。コーヒーだけでいい。',tag:'癒し'},
+          {time:'10:00',icon:'🚶',title:'島を歩き回る',desc:'地図を閉じて歩く。路地の先に何があるかわからないのが五島の楽しさ。',tag:'散策'},
+          {time:'13:00',icon:'🚢',title:'長崎港へ帰路',desc:'高速船で長崎へ。五島うどんの土産を手に。',tag:'移動'},
+        ]},
+    ]},
+  ANFI: { dest:'奄美大島', pref:'鹿児島県', emoji:'🦜', bg:'linear-gradient(160deg,#00695C,#00897B)',
+    d:[
+      { label:'DAY 1', theme:'到着・マングローブ',
+        items:[
+          {time:'12:00',icon:'✈️',title:'奄美空港に到着',desc:'羽田から直行で約2時間15分。レンタカーで名瀬方面へ。',tag:'移動'},
+          {time:'14:00',icon:'🌿',title:'住用マングローブをカヌーで探索',desc:'日本2位の広さのマングローブ林。カヌーツアーで奥まで入れる（要予約）。',tag:'体験'},
+          {time:'17:00',icon:'🏖️',title:'大浜海浜公園でサンゴ観賞',desc:'サンゴ礁が透けて見える浅瀬。夕方の光でサンゴが金色に輝く。',tag:'自然'},
+          {time:'20:00',icon:'🍶',title:'夕食：黒糖焼酎と鶏飯',desc:'奄美名物・鶏飯（けいはん）。さらさらとしたお茶漬け風の郷土料理。',tag:'グルメ'},
+          {time:'22:00',icon:'🏨',title:'リゾートホテルにチェックイン',desc:'奄美市内またはリゾートエリアの宿。波の音で眠れる。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'固有種・夜の生き物ツアー',
+        items:[
+          {time:'07:00',icon:'🤿',title:'早朝シュノーケリング',desc:'人がいない早朝の海が一番透明。ウミガメと出会える確率が高い。',tag:'体験'},
+          {time:'11:00',icon:'🌊',title:'土盛海岸・奄美最北端',desc:'奄美の中で最も静かなビーチ。観光客がほとんどいない穴場。',tag:'自然'},
+          {time:'14:00',icon:'🌴',title:'金作原原生林ウォーキング',desc:'太古の植物・ヒカゲヘゴが茂る原生林。ガイド必須の神秘ゾーン。',tag:'自然'},
+          {time:'20:00',icon:'🐇',title:'夜間ツアー：アマミノクロウサギ',desc:'暗闇の林道を車でゆっくり走る。黒ウサギとの出会いは運次第。',tag:'秘境'},
+        ]},
+      { label:'DAY 3', theme:'ビーチ・島グルメ・帰路',
+        items:[
+          {time:'09:00',icon:'🏖️',title:'ハートロックでモーニング',desc:'干潮時にしか現れるハート型の岩礁。早朝の光がベスト。',tag:'絶景'},
+          {time:'12:00',icon:'🍱',title:'ランチ：奄美のソウルフード',desc:'みき（発酵飲料）・パパイヤ炒め・油ソーメン。島独自の食文化を楽しむ。',tag:'グルメ'},
+          {time:'15:00',icon:'✈️',title:'奄美空港から帰路',desc:'コバルトブルーの記憶を胸に。',tag:'移動'},
+        ]},
+    ]},
+  AUPC: { dest:'弘前', pref:'青森県', emoji:'🍎', bg:'linear-gradient(160deg,#C62828,#E53935)',
+    d:[
+      { label:'DAY 1', theme:'到着・弘前城',
+        items:[
+          {time:'12:00',icon:'🚄',title:'弘前駅に到着',desc:'新青森駅から在来線で約35分。駅前でレンタサイクル確保。',tag:'移動'},
+          {time:'13:30',icon:'🍎',title:'ランチ：りんごカレー',desc:'弘前はりんご生産量日本一。郷土料理のりんご入り料理で始める。',tag:'グルメ'},
+          {time:'15:00',icon:'🏯',title:'弘前城・追手門広場',desc:'現存12天守の一つ。桜の時期は濠に映る城が絶景。入場料320円。',tag:'観光'},
+          {time:'17:00',icon:'🏛️',title:'明治洋館ルートを歩く',desc:'旧弘前図書館・旧東奥義塾外人教師館など徒歩圏内に洋館が点在。',tag:'建築'},
+          {time:'19:00',icon:'🍶',title:'夕食：津軽の郷土料理',desc:'けの汁・じゃっぱ汁・貝焼き味噌。土地の言葉を聞きながら食べる夜。',tag:'グルメ'},
+          {time:'21:00',icon:'🏨',title:'城下町の宿にチェックイン',desc:'弘前中心部のシティホテルまたは古民家宿。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'洋館・りんご産地',
+        items:[
+          {time:'08:30',icon:'☕',title:'朝のコーヒーはりんごシードルと共に',desc:'市内のカフェで地元産りんごジュース・シードルの朝。',tag:'カフェ'},
+          {time:'10:00',icon:'🎨',title:'弘前市立博物館・文学館',desc:'津軽の歴史と文化を系統的に学べる。太宰治の生家・斜陽館は近郊。',tag:'文化'},
+          {time:'13:00',icon:'🚗',title:'りんご農園見学（岩木山麓）',desc:'岩木山麓の農園で直売りりんごを買い食い。シーズンによって品種が変わる。',tag:'体験'},
+          {time:'15:30',icon:'♨️',title:'大鰐温泉でひと風呂',desc:'弘前近郊の大鰐温泉。地元民に混じって500円以下で入れる銭湯風温泉。',tag:'温泉'},
+          {time:'19:00',icon:'🍺',title:'夕食：地元居酒屋',desc:'津軽三味線が流れる居酒屋でりんご焼酎を。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'岩木山・帰路',
+        items:[
+          {time:'08:00',icon:'🏔️',title:'岩木山ロープウェイ',desc:'「お岩木山」は津軽のシンボル。ロープウェイで8合目まで一気に上がれる。',tag:'自然'},
+          {time:'11:00',icon:'🛍️',title:'弘前市場でお土産',desc:'りんごジュース・りんご入り菓子・津軽塗漆器をまとめて購入。',tag:'買い物'},
+          {time:'13:00',icon:'🚄',title:'弘前駅から帰路',desc:'新幹線で東京まで約3時間半。車窓から岩木山を最後まで眺める。',tag:'移動'},
+        ]},
+    ]},
+  AUFI: { dest:'倉敷美観地区', pref:'岡山県', emoji:'🏺', bg:'linear-gradient(160deg,#BF360C,#D84315)',
+    d:[
+      { label:'DAY 1', theme:'到着・美観地区',
+        items:[
+          {time:'12:00',icon:'🚄',title:'倉敷駅に到着',desc:'新大阪から新幹線＋在来線で約1時間。美観地区は徒歩すぐ。',tag:'移動'},
+          {time:'13:00',icon:'🍽️',title:'ランチ：倉敷コロッケとジンジャーエール',desc:'地元の食堂で白壁を見ながらのランチ。デミグラスコロッケが名物。',tag:'グルメ'},
+          {time:'14:30',icon:'🎨',title:'大原美術館',desc:'日本初の西洋美術館。エル・グレコ・ゴーギャン・モネが倉敷にある驚き。入場料2,000円。',tag:'アート'},
+          {time:'16:30',icon:'🚶',title:'美観地区・倉敷川周辺を散策',desc:'白壁の古民家が連なる路地を気分任せに歩く。何かを買いそうな予感。',tag:'散策'},
+          {time:'18:30',icon:'🏺',title:'備前焼のギャラリーへ',desc:'閉店間際に飛び込んで一点物を衝動購入してしまいがち。',tag:'買い物'},
+          {time:'20:00',icon:'🏨',title:'美観地区内の町家宿へ',desc:'古民家リノベのプチホテル。白壁を眺める部屋が最高。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'デニムの聖地・児島',
+        items:[
+          {time:'09:00',icon:'👖',title:'児島デニムストリートへ',desc:'電車で約15分。日本のジーンズ発祥地。一生モノのデニムを探しに行く。',tag:'買い物'},
+          {time:'11:00',icon:'✂️',title:'ジーンズ手染め体験',desc:'白いデニムに自分でインディゴ染めをする体験（約2,000円〜）。',tag:'体験'},
+          {time:'13:00',icon:'🍱',title:'ランチ：岡山名物ばら寿司',desc:'旬の魚介が散らされた岡山の押し寿司。倉敷駅周辺で食べられる。',tag:'グルメ'},
+          {time:'15:00',icon:'🏺',title:'倉敷帆布ショップへ',desc:'帆布のトートバッグ・ポーチ。倉敷でしか買えない工芸品。',tag:'買い物'},
+          {time:'17:30',icon:'🌅',title:'倉敷川ライトアップ',desc:'夕暮れ時に白壁が夕焼けに染まる。夜のライトアップも美しい。',tag:'絶景'},
+          {time:'19:30',icon:'🍺',title:'夕食：地酒と地魚',desc:'岡山の地酒「雄町米」を使った日本酒で締める夜。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'有田・帰路',
+        items:[
+          {time:'08:30',icon:'🍰',title:'モーニング：倉敷パティスリー',desc:'倉敷は岡山マスカットを使ったスイーツの宝庫。買いすぎ注意。',tag:'グルメ'},
+          {time:'10:00',icon:'🛍️',title:'最後のお土産タイム',desc:'備前焼・倉敷ガラス・デニム雑貨。荷物が確実に重くなっている。',tag:'買い物'},
+          {time:'12:00',icon:'🚄',title:'帰路へ',desc:'新幹線で帰宅。荷物の重さが旅の豊かさのバロメーター。',tag:'移動'},
+        ]},
+    ]},
+  RNPC: { dest:'乳頭温泉郷', pref:'秋田県', emoji:'♨️', bg:'linear-gradient(160deg,#1A237E,#283593)',
+    d:[
+      { label:'DAY 1', theme:'移動・鶴の湯',
+        items:[
+          {time:'11:00',icon:'🚄',title:'田沢湖駅に到着',desc:'東京から新幹線で約2時間45分。バスで乳頭温泉郷へ約45分。',tag:'移動'},
+          {time:'13:00',icon:'🍱',title:'ランチ：きりたんぽ鍋',desc:'秋田名物のきりたんぽ鍋を田沢湖周辺の食堂で。比内地鶏のだしが染みる。',tag:'グルメ'},
+          {time:'15:00',icon:'🦢',title:'鶴の湯（本陣）にチェックイン',desc:'茅葺き屋根の宿。白濁の混浴露天風呂が宿の中心。予約は3ヶ月前が必須。',tag:'宿泊'},
+          {time:'16:00',icon:'♨️',title:'鶴の湯：混浴露天風呂',desc:'白濁の硫黄泉に浸かりながら、杉林を眺める。日本の温泉の原風景。',tag:'温泉'},
+          {time:'18:30',icon:'🍽️',title:'宿の夕食',desc:'山の幸・川の幸・秋田の郷土料理が次々と。地酒「新政」を注文。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'湯めぐり帖で全湯制覇',
+        items:[
+          {time:'06:30',icon:'🌅',title:'早朝の貸切露天風呂',desc:'宿泊者限定の早朝時間帯。誰もいない乳白色の湯を独占。',tag:'温泉'},
+          {time:'09:00',icon:'📔',title:'湯めぐり帖スタート',desc:'妙乃湯→黒湯→孫六温泉と順番に巡る。各泉質が全く異なる驚き。',tag:'温泉'},
+          {time:'12:00',icon:'🍱',title:'ランチ：各宿のお食事処',desc:'温泉巡り途中に立ち寄った宿の食堂でランチ。山菜定食が定番。',tag:'グルメ'},
+          {time:'14:00',icon:'♨️',title:'蟹場温泉・大釜温泉を制覇',desc:'泉質の特徴を確かめながら湯めぐり帖にスタンプを集める。',tag:'温泉'},
+          {time:'19:00',icon:'🏠',title:'宿で連泊',desc:'2泊目は別の宿に移動するのも乳頭温泉郷ならではの楽しみ。',tag:'宿泊'},
+        ]},
+      { label:'DAY 3', theme:'最後の一湯・帰路',
+        items:[
+          {time:'08:00',icon:'♨️',title:'朝の湯：田沢湖温泉郷',desc:'帰り道に立ち寄れる温泉。全湯制覇の達成感と名残惜しさが混ざる。',tag:'温泉'},
+          {time:'10:00',icon:'🛍️',title:'秋田のお土産',desc:'稲庭うどん・しょっつる・比内地鶏の燻製。空港より駅の売店が充実。',tag:'買い物'},
+          {time:'12:00',icon:'🚄',title:'田沢湖駅から帰路',desc:'新幹線で東京へ。体の芯から温まった状態で帰れる幸せ。',tag:'移動'},
+        ]},
+    ]},
+  RNPI: { dest:'奥入瀬渓流', pref:'青森県', emoji:'🌲', bg:'linear-gradient(160deg,#1B5E20,#2E7D32)',
+    d:[
+      { label:'DAY 1', theme:'到着・渓流初歩き',
+        items:[
+          {time:'12:00',icon:'✈️',title:'青森空港に到着',desc:'羽田から約1時間20分。ホテルの送迎バスで奥入瀬へ約1.5時間。',tag:'移動'},
+          {time:'14:30',icon:'🌿',title:'奥入瀬渓流ウォーク（石ヶ戸〜雲井の滝）',desc:'苔と水音の14km。石ヶ戸から雲井の滝まで約2時間の入門コース。',tag:'自然'},
+          {time:'17:00',icon:'🏨',title:'星野リゾート奥入瀬渓流ホテルにチェックイン',desc:'渓流沿いの高級ホテル。客室から渓流の音が聞こえる。',tag:'宿泊'},
+          {time:'19:30',icon:'🍽️',title:'夕食：奥入瀬の食材コース',desc:'山菜・十和田牛・南部せんべいを使った創作料理。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'早朝渓流・十和田湖',
+        items:[
+          {time:'06:00',icon:'🌫️',title:'早朝ガイドウォーク（宿泊者限定）',desc:'霧の中を歩く早朝渓流。誰もいない幻想的な時間。',tag:'絶景'},
+          {time:'09:00',icon:'🚲',title:'渓流沿いサイクリング',desc:'ホテルのe-bikeで渓流沿いを走る。阿修羅の流れなど名所を停まりながら。',tag:'体験'},
+          {time:'12:00',icon:'🚢',title:'十和田湖クルーズ',desc:'奥入瀬の源流・十和田湖を遊覧船で一周。山々に囲まれた静寂の湖。',tag:'自然'},
+          {time:'15:00',icon:'♨️',title:'ホテルのスパで全身ケア',desc:'渓流沿いの露天風呂。自然音と温泉の組み合わせが最高の癒し。',tag:'温泉'},
+          {time:'19:30',icon:'🌿',title:'夕食：食材ペアリングコース',desc:'地産素材×青森の地酒。コースを選ぶ楽しみも旅の一部。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'苔の森・帰路',
+        items:[
+          {time:'08:00',icon:'🌿',title:'朝霧の渓流を最後にひとり歩く',desc:'チェックアウト前の早朝散歩。霧と苔と水音だけの時間。',tag:'自然'},
+          {time:'11:00',icon:'🛒',title:'青森産お土産',desc:'青森りんごジュース・南部せんべい・八戸の塩辛。',tag:'買い物'},
+          {time:'14:00',icon:'✈️',title:'青森空港から帰路',desc:'森の空気を胸いっぱいに吸い込んで。',tag:'移動'},
+        ]},
+    ]},
+  RNFC: { dest:'隠岐島', pref:'島根県', emoji:'🌬️', bg:'linear-gradient(160deg,#004D40,#00695C)',
+    d:[
+      { label:'DAY 1', theme:'到着・散策',
+        items:[
+          {time:'12:00',icon:'🚢',title:'境港or松江からフェリーで島後へ',desc:'約2〜3時間。船内でのんびりするのも旅の一部。',tag:'移動'},
+          {time:'15:00',icon:'🌊',title:'白島海岸を気ままに歩く',desc:'海食崖の絶景。地図を持たず、良さそうな方向へ歩く。',tag:'自然'},
+          {time:'18:00',icon:'🏠',title:'民宿にチェックイン',desc:'素泊まり3,000円〜の民宿。宿のおじちゃんが地元情報を教えてくれる。',tag:'宿泊'},
+          {time:'19:30',icon:'🦑',title:'居酒屋で隠岐の魚介',desc:'地元の漁師が経営する小さな居酒屋。鮮度が違う。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'ローソク島・野生馬',
+        items:[
+          {time:'08:00',icon:'🌅',title:'ローソク島遊覧船（夕日のタイミングに合わせて調整）',desc:'海上から見るローソク岩。夕日が重なる瞬間は年に数日しかない。',tag:'絶景'},
+          {time:'11:00',icon:'🚌',title:'地元バスで西ノ島へ渡る',desc:'フェリーを乗り継いで隣の島へ。時刻表だけ確認してあとは流れに任せる。',tag:'移動'},
+          {time:'14:00',icon:'🐎',title:'摩天崖の野生馬',desc:'断崖の上を歩く野生の隠岐馬。日本でここにしかいない光景。',tag:'自然'},
+          {time:'17:00',icon:'🌊',title:'国賀海岸の夕日',desc:'日本海に沈む夕日と断崖の組み合わせ。三脚不要の壮大な風景。',tag:'絶景'},
+          {time:'20:00',icon:'🏠',title:'西ノ島の民宿連泊',desc:'星空が東京の100倍見える。翌朝を待つ夜。',tag:'宿泊'},
+        ]},
+      { label:'DAY 3', theme:'ゆっくり過ごして帰路',
+        items:[
+          {time:'09:00',icon:'🌿',title:'何もしない朝',desc:'海を眺めて、コーヒーを飲む。それだけでいい。',tag:'癒し'},
+          {time:'12:00',icon:'🛍️',title:'隠岐の海産物をお土産に',desc:'隠岐の岩のり・隠岐牛のビーフジャーキー・地酒「隠岐誉」。',tag:'買い物'},
+          {time:'15:00',icon:'🚢',title:'フェリーで本土へ帰路',desc:'また来たいと思う島。それが旅の成功の証。',tag:'移動'},
+        ]},
+    ]},
+  RNFI: { dest:'湯布院', pref:'大分県', emoji:'🏯', bg:'linear-gradient(160deg,#4A148C,#6A1B9A)',
+    d:[
+      { label:'DAY 1', theme:'到着・金鱗湖',
+        items:[
+          {time:'13:00',icon:'🚄',title:'博多から特急「ゆふいんの森」で湯布院へ',desc:'木造の観光特急。車内でコーヒーを飲みながら2時間。',tag:'移動'},
+          {time:'15:00',icon:'🌫️',title:'金鱗湖を散策',desc:'底から温泉が湧き出す不思議な湖。夕暮れから夜にかけて霧が出る。',tag:'自然'},
+          {time:'16:30',icon:'🍰',title:'湯の坪街道でスイーツ散歩',desc:'ロールケーキ・チーズケーキ・プリン。財布が緩むのは仕方がない。',tag:'グルメ'},
+          {time:'19:00',icon:'🏨',title:'高級旅館にチェックイン（一人泊OK）',desc:'「亀の井別荘」「山荘無量塔」など一人泊を受け入れる名旅館を事前予約。',tag:'宿泊'},
+          {time:'21:00',icon:'🛁',title:'貸切露天風呂で独泉',desc:'由布岳を眺めながら誰にも気を遣わず、好きな時間に入れる。',tag:'温泉'},
+        ]},
+      { label:'DAY 2', theme:'早朝の金鱗湖・由布岳',
+        items:[
+          {time:'06:00',icon:'🌫️',title:'早朝の金鱗湖（霧の時間）',desc:'朝6時の金鱗湖は霧に包まれている。観光客ゼロの静けさが本当の湯布院。',tag:'絶景'},
+          {time:'09:00',icon:'☕',title:'旅館のプライベート朝食',desc:'囲炉裏端で食べる和朝食。一人で食べることの贅沢さを感じる時間。',tag:'グルメ'},
+          {time:'11:00',icon:'🏔️',title:'由布岳登山（任意）',desc:'往復約4時間。山頂から湯布院盆地の霧海が見える絶景。',tag:'登山'},
+          {time:'15:00',icon:'🛍️',title:'湯の坪街道をゆっくり巡る',desc:'気になったものを気が向くままに買う。誰かへの土産より自分への土産。',tag:'買い物'},
+          {time:'20:00',icon:'🥩',title:'夕食：豊後牛の一人しゃぶしゃぶ',desc:'旅館のカウンターで一人しゃぶしゃぶ。惜しまず最上ランクを注文する。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'朝風呂・帰路',
+        items:[
+          {time:'07:00',icon:'♨️',title:'最後の朝風呂',desc:'チェックアウト前に露天風呂で由布岳を眺める。帰りたくない。',tag:'温泉'},
+          {time:'10:00',icon:'🛍️',title:'地酒・由布院プリンをお土産に',desc:'「二階堂」「中々」など大分の本格焼酎は飛行機預け荷物に入れて。',tag:'買い物'},
+          {time:'13:00',icon:'🚄',title:'特急「ゆふいんの森」で博多へ',desc:'帰りの車内でも余韻を楽しめる特急。',tag:'移動'},
+        ]},
+    ]},
+  RUPC: { dest:'松本', pref:'長野県', emoji:'☕', bg:'linear-gradient(160deg,#4E342E,#6D4C41)',
+    d:[
+      { label:'DAY 1', theme:'到着・カフェ開拓',
+        items:[
+          {time:'12:00',icon:'🚄',title:'松本駅に到着',desc:'新宿から特急「あずさ」で約2時間30分。駅前でレンタサイクル確保。',tag:'移動'},
+          {time:'13:00',icon:'☕',title:'まずはスペシャルティコーヒーのひと杯',desc:'「Café栞日」「松本珈琲館」のどちらかでファーストコーヒー。',tag:'カフェ'},
+          {time:'14:30',icon:'🏯',title:'松本城（朝一がベストだが午後でも可）',desc:'現存12天守の黒城。お堀に映る城が美しい。入場料700円。',tag:'観光'},
+          {time:'17:00',icon:'🚶',title:'縄手通り〜中町通りを歩く',desc:'明治〜昭和の商家が並ぶ通り。気になる店に入るだけでいい。',tag:'散策'},
+          {time:'19:00',icon:'🍺',title:'夕食：クラフトビールと信州蕎麦',desc:'松本は醸造所が多い。地産クラフトビールと地粉蕎麦のコンビが最高。',tag:'グルメ'},
+          {time:'21:00',icon:'🏨',title:'ゲストハウスor和モダンホテルに',desc:'1泊8,000円〜の個室ゲストハウスが充実。',tag:'宿泊'},
+        ]},
+      { label:'DAY 2', theme:'カフェ巡り・美術館',
+        items:[
+          {time:'08:30',icon:'☕',title:'モーニング：朝カフェ',desc:'松本は朝カフェ文化が強い。豆を選んでドリップしてくれる店でモーニング。',tag:'カフェ'},
+          {time:'10:30',icon:'🎨',title:'松本市美術館',desc:'草間彌生の常設展示（彼女は松本市出身）。外観も水玉で映える。',tag:'アート'},
+          {time:'13:00',icon:'🍜',title:'ランチ：山賊焼き定食',desc:'鶏モモ肉の豪快な揚げ焼き。松本の名物ファストフード的存在。',tag:'グルメ'},
+          {time:'15:00',icon:'🏺',title:'工芸品ショップめぐり',desc:'松本民芸家具・漆器・ガラス細工など地元の手仕事に出会う。',tag:'買い物'},
+          {time:'17:00',icon:'♨️',title:'浅間温泉でひと風呂',desc:'松本市街から車で15分。地元民の日帰り温泉。300円〜。',tag:'温泉'},
+          {time:'19:30',icon:'🍶',title:'夕食：居酒屋で信州の地酒',desc:'信州のくらうまとつまみが最高の夜。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'上高地（オプション）・帰路',
+        items:[
+          {time:'07:00',icon:'🏔️',title:'上高地日帰りトレッキング（オプション）',desc:'松本から直通バスで上高地へ1時間。大正池〜河童橋のルートが定番。',tag:'自然'},
+          {time:'13:00',icon:'🛍️',title:'松本のお土産',desc:'七味唐辛子・わさびの漬物・松本クラフトビール缶を購入。',tag:'買い物'},
+          {time:'15:00',icon:'🚄',title:'松本駅から帰路',desc:'特急あずさで新宿へ。アルプスの空気と良いコーヒーの記憶と共に。',tag:'移動'},
+        ]},
+    ]},
+  RUPI: { dest:'熱海', pref:'静岡県', emoji:'🏨', bg:'linear-gradient(160deg,#880E4F,#AD1457)',
+    d:[
+      { label:'DAY 1', theme:'到着・MOA美術館',
+        items:[
+          {time:'11:00',icon:'🚄',title:'熱海駅に到着',desc:'東京から新幹線で最速35分。荷物はホテルに預けて軽装で動く。',tag:'移動'},
+          {time:'11:30',icon:'🎨',title:'MOA美術館',desc:'断崖の上に建つ美術館。国宝「紅白梅図屏風」（尾形光琳）が見られる。入場料1,600円。',tag:'アート'},
+          {time:'14:00',icon:'🌅',title:'熱海城周辺からの眺望',desc:'相模湾と熱海の街が一望できる高台。観光客が少ない穴場の展望ポイント。',tag:'絶景'},
+          {time:'16:00',icon:'🛁',title:'ブティックホテルにチェックイン',desc:'景色付き客室露天のある宿を事前予約。部屋から相模湾が見えるのがベスト。',tag:'宿泊'},
+          {time:'19:30',icon:'🦞',title:'夕食：金目鯛の煮付けと地酒',desc:'熱海は金目鯛が名物。ホテル近くの地魚居酒屋で。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'スパ・起雲閣',
+        items:[
+          {time:'07:00',icon:'🌅',title:'早朝の熱海サンビーチ',desc:'人が少ない朝の浜辺を歩く。海から昇る朝日が相模湾に映る。',tag:'散歩'},
+          {time:'09:30',icon:'🏛️',title:'起雲閣（旧別荘・文化財）',desc:'大正時代の贅沢な別荘。太宰治・志賀直哉が滞在した近代建築の傑作。入場610円。',tag:'文化'},
+          {time:'12:00',icon:'🍽️',title:'ランチ：熱海プリンカフェ',desc:'インスタ映えする熱海の定番スイーツランチ。商店街の食べ歩きも込みで。',tag:'グルメ'},
+          {time:'14:00',icon:'🛁',title:'ホテルのスパでフルコース',desc:'午後の贅沢時間はすべてスパに投資する。',tag:'温泉'},
+          {time:'19:00',icon:'🍶',title:'夕食：温泉宿の会席',desc:'連泊で夕食は宿の会席料理。熱海の食材で組まれたコースを楽しむ。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'温泉朝風呂・帰路',
+        items:[
+          {time:'07:30',icon:'♨️',title:'朝風呂：相模湾を望む露天',desc:'チェックアウト前の最後の露天。海を眺めながら旅を振り返る。',tag:'温泉'},
+          {time:'10:00',icon:'🛍️',title:'熱海の商店街でお土産',desc:'湯葉・わさびコロッケ・熱海梅干し。商店街は朝10時から賑わっている。',tag:'買い物'},
+          {time:'12:00',icon:'🚄',title:'熱海駅から帰路',desc:'新幹線で東京まで35分。リセット完了で帰る。',tag:'移動'},
+        ]},
+    ]},
+  RUFC: { dest:'別府', pref:'大分県', emoji:'💨', bg:'linear-gradient(160deg,#BF360C,#E64A19)',
+    d:[
+      { label:'DAY 1', theme:'到着・地獄めぐり',
+        items:[
+          {time:'11:00',icon:'🚄',title:'別府駅に到着',desc:'博多から特急「ソニック」で約1時間50分。駅前から温泉の湯煙が見える。',tag:'移動'},
+          {time:'12:00',icon:'🍜',title:'ランチ：地元食堂で関サバ',desc:'関アジ・関サバは豊後水道産のブランド魚。回転寿司でさえ本物が安い。',tag:'グルメ'},
+          {time:'14:00',icon:'🔥',title:'地獄めぐり（共通観覧券）',desc:'血の池地獄・竜巻地獄・海地獄など8ヶ所。共通券900円。',tag:'観光'},
+          {time:'17:00',icon:'♨️',title:'竹瓦温泉（砂湯）',desc:'浴衣のまま砂に埋められる砂湯体験。地元の人も普通に使う大正時代の建物。',tag:'温泉'},
+          {time:'20:00',icon:'🍺',title:'夕食：居酒屋で関の魚とジンギスカン',desc:'カウンターで隣のおじちゃんと話し始めたら旅は成功。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'公衆浴場めぐり',
+        items:[
+          {time:'07:00',icon:'♨️',title:'朝風呂：地元の公衆浴場',desc:'別府市内に100以上ある公衆浴場。100〜300円で本物の温泉が入れる。',tag:'温泉'},
+          {time:'09:30',icon:'🌊',title:'別府湾をぶらぶら',desc:'フェリーターミナル周辺から湾を眺める朝散歩。地元のおばちゃんに話しかける。',tag:'散策'},
+          {time:'12:00',icon:'🍖',title:'ランチ：鉄輪むし湯でむし料理',desc:'温泉の蒸気で野菜・肉・魚を蒸す「地獄蒸し料理」体験。',tag:'体験'},
+          {time:'14:00',icon:'♨️',title:'明礬温泉・湯の花小屋',desc:'硫黄の結晶「湯の花」を採取する茅葺き小屋。江戸時代から続く製法。',tag:'文化'},
+          {time:'19:00',icon:'🍺',title:'飲み屋街ハシゴ',desc:'北浜・中央通りを歩き、気に入った店へ入る。2軒目は隣の人に聞く。',tag:'グルメ'},
+        ]},
+      { label:'DAY 3', theme:'湯布院or帰路',
+        items:[
+          {time:'08:00',icon:'♨️',title:'朝の柴石温泉（市営）',desc:'別府最後の一湯。地元の高齢者と肩を並べる200円の朝風呂。',tag:'温泉'},
+          {time:'10:00',icon:'🛍️',title:'別府土産：地獄温泉グッズ',desc:'血の池地獄の「地獄クリーム」・温泉まんじゅう・九州の地酒。',tag:'買い物'},
+          {time:'12:00',icon:'🚄',title:'博多へ帰路',desc:'特急ソニックで博多へ。そこから新幹線で全国へ。',tag:'移動'},
+        ]},
+    ]},
+  RUFI: { dest:'城崎温泉', pref:'兵庫県', emoji:'💆', bg:'linear-gradient(160deg,#880E4F,#C2185B)',
+    d:[
+      { label:'DAY 1', theme:'到着・外湯めぐり開始',
+        items:[
+          {time:'13:00',icon:'🚄',title:'城崎温泉駅に到着',desc:'大阪から特急「こうのとり」で約2時間15分。駅から温泉街は徒歩すぐ。',tag:'移動'},
+          {time:'14:00',icon:'👘',title:'旅館にチェックイン・浴衣に着替え',desc:'浴衣と外湯めぐりパスをもらったら準備完了。さあ街に出る。',tag:'宿泊'},
+          {time:'15:00',icon:'♨️',title:'さとの湯（外湯1）',desc:'最大の外湯。露天・サウナ・ハーブ湯など種類が多い。観光客に人気。',tag:'温泉'},
+          {time:'17:00',icon:'🚶',title:'柳並木の温泉街をぶらぶら',desc:'浴衣で柳の間を歩く。足湯で休んで、また歩く。それだけでいい。',tag:'散策'},
+          {time:'19:00',icon:'🦞',title:'夕食：松葉ガニのフルコース（11〜3月）',desc:'城崎といえば松葉ガニ。旅館の夕食にカニコースを追加注文。',tag:'グルメ'},
+        ]},
+      { label:'DAY 2', theme:'全7外湯制覇',
+        items:[
+          {time:'07:00',icon:'♨️',title:'一の湯・御所の湯（朝の外湯）',desc:'朝一番の外湯は地元の人が多い。城崎で最も美しい建築の御所の湯。',tag:'温泉'},
+          {time:'10:00',icon:'♨️',title:'まんだら湯・鴻の湯',desc:'それぞれ泉質と雰囲気が異なる。7湯を比べるのが城崎の楽しみ方。',tag:'温泉'},
+          {time:'13:00',icon:'🦀',title:'カニ料理のランチ',desc:'カニ鍋・カニ刺し・カニ天ぷら。昼でもカニを食べることに躊躇しない。',tag:'グルメ'},
+          {time:'15:00',icon:'♨️',title:'柳湯・地蔵湯で制覇',desc:'最後の2湯。7湯制覇の達成感は想像以上に気持ちいい。',tag:'温泉'},
+          {time:'19:00',icon:'🌃',title:'温泉街のライトアップを夜散歩',desc:'浴衣でライトアップされた柳並木を歩く。温泉地の夜は美しい。',tag:'散歩'},
+        ]},
+      { label:'DAY 3', theme:'玄武洞・帰路',
+        items:[
+          {time:'08:30',icon:'♨️',title:'西の湯（朝風呂最後の一湯）',desc:'城崎最後の温泉。帰りたくないという感覚が最高の旅の証。',tag:'温泉'},
+          {time:'10:30',icon:'🪨',title:'玄武洞を見学',desc:'160万年前の地磁気逆転を記録した玄武岩の柱状節理。地球の歴史を感じる。',tag:'自然'},
+          {time:'12:30',icon:'🛍️',title:'温泉街で土産を買い込む',desc:'城崎温泉クッキー・カニみそ缶・入浴剤セット。',tag:'買い物'},
+          {time:'14:00',icon:'🚄',title:'帰路へ',desc:'特急こうのとりで大阪へ。7湯の余韻を体に感じながら。',tag:'移動'},
+        ]},
+    ]},
+};
+
+let currentPlanKey = null;
+let currentDayIdx  = 0;
+
+function showPlan() {
+  const key = calcType();
+  currentPlanKey = key;
+  currentDayIdx  = 0;
+  const pd = planData[key] || planData['AUFC'];
+  const pr = (proposals[key] || proposals['AUFC']).main;
+
+  // ヒーロー
+  document.getElementById('planHero').style.background = pr.bg;
+  document.getElementById('planHeroEmoji').textContent  = pr.emoji;
+  document.getElementById('planHeroTitle').textContent  = pd.dest + '（' + pd.pref + '）';
+  document.getElementById('planHeroSub').textContent    = pd.d.length + '泊' + (pd.d.length) + '日モデルプラン';
+
+  // タブ
+  renderPlanTabs(pd, 0);
+  renderPlanDay(pd, 0);
+
+  // チャットリセット
+  document.getElementById('chatMessages').innerHTML = `
+    <div class="chat-bubble">
+      <div class="chat-avatar ai">🤖</div>
+      <div class="chat-text ai">${pd.dest}の${pd.d.length + '泊' + pd.d.length}日プランを作りました！何か調整しますか？</div>
+    </div>`;
+  document.querySelectorAll('.chat-suggest-btn').forEach(b => b.disabled = false);
+
+  show('planScreen');
+}
+
+function renderPlanTabs(pd, activeIdx) {
+  document.getElementById('planTabs').innerHTML = pd.d.map((day, i) => `
+    <button class="plan-tab ${i === activeIdx ? 'active' : ''}" onclick="switchDay(${i})">
+      ${day.label}
+      <span class="plan-tab-theme">${day.theme}</span>
+    </button>`).join('');
+}
+
+function switchDay(idx) {
+  const pd = planData[currentPlanKey] || planData['AUFC'];
+  currentDayIdx = idx;
+  renderPlanTabs(pd, idx);
+  renderPlanDay(pd, idx);
+  document.getElementById('planTimeline').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderPlanDay(pd, idx) {
+  const day = pd.d[idx];
+  document.getElementById('planTimeline').innerHTML = day.items.map(item => {
+    const tagClass = item.tag === '移動' ? 'blue' : item.tag === '温泉' ? '' : item.tag === '宿泊' ? 'green' : '';
+    return `
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-time">${item.time}</div>
+          <div class="timeline-line"></div>
+        </div>
+        <div class="timeline-card">
+          <div class="timeline-card-top">
+            <div class="timeline-icon">${item.icon}</div>
+            <div class="timeline-title">${item.title}</div>
+          </div>
+          <div class="timeline-desc">${item.desc}</div>
+          <span class="timeline-tag ${tagClass}"># ${item.tag}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ========== チャット調整 ==========
+const chatResponses = {
+  'もっとのんびりしたい':   '了解です！アクティビティを1つ減らして、各スポットで滞在時間を長めにとるようにプランを調整しました。特にカフェと温泉の時間を増やしています。',
+  '予算を抑えたい':         '節約版プランに調整します！高級旅館→コスパ系の宿へ変更し、食事は地元の食堂中心にします。交通もレンタカーから公共交通機関に切り替えると1〜2万円節約できます。',
+  'グルメ重視にしたい':     'グルメ強化版にします！ランチとディナーをそれぞれ格上げし、ご当地グルメの食べ歩きスポットを追加しました。移動時間を削って食事に当てる構成です。',
+  '1泊2日に変更したい':    '1泊2日版に圧縮します！DAY1の午後到着→ DAY2の午前中に濃縮した内容で、「ここだけは外せない」ハイライトを優先した最短プランを組みました。',
+};
+
+function sendChat(msg) {
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML += `
+    <div class="chat-bubble user">
+      <div class="chat-avatar">👤</div>
+      <div class="chat-text user">${msg}</div>
+    </div>
+    <div class="chat-bubble" id="typingBubble">
+      <div class="chat-avatar ai">🤖</div>
+      <div class="chat-typing"><span></span><span></span><span></span></div>
+    </div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  document.querySelectorAll('.chat-suggest-btn').forEach(b => b.disabled = true);
+
+  setTimeout(() => {
+    const reply = chatResponses[msg] || 'ご要望を承りました！プランを調整しています…（本リリースではAIがリアルタイムで対応します）';
+    document.getElementById('typingBubble').outerHTML = `
+      <div class="chat-bubble">
+        <div class="chat-avatar ai">🤖</div>
+        <div class="chat-text ai">${reply}</div>
+      </div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+    document.querySelectorAll('.chat-suggest-btn').forEach(b => b.disabled = false);
+  }, 1400);
+}
+
+// ========== 思い出・マイページ ==========
+let recRating = 0;
+let recPhotoData = null;
+
+function renderMemories() {
+  const key  = calcType() || 'AUFC';
+  const type = typeMap[key] || typeMap['AUFC'];
+  document.getElementById('memProfileEmoji').textContent  = type.emoji;
+  document.getElementById('memTypeName').textContent      = type.name.replace('\n', ' ');
+  document.getElementById('memTypeTagline').textContent   = type.tagline;
+
+  const trips = loadTrips();
+  document.getElementById('statTripCount').textContent = trips.length;
+  const prefs = new Set(trips.map(t => t.place).filter(Boolean));
+  document.getElementById('statPrefCount').textContent = prefs.size;
+  const avg = trips.length > 0
+    ? (trips.reduce((s, t) => s + (t.rating || 0), 0) / trips.length).toFixed(1)
+    : '-';
+  document.getElementById('statAvgRating').textContent = avg === '-' ? '-' : avg + '★';
+
+  const list = document.getElementById('memTripList');
+  if (trips.length === 0) {
+    list.innerHTML = `
+      <div class="mem-empty">
+        <div class="mem-empty-icon">🗺️</div>
+        <div class="mem-empty-text">まだ記録した旅がありません</div>
+        <div class="mem-empty-sub">上のボタンから旅を記録してみましょう</div>
+      </div>`;
+    return;
+  }
+  const bgColors = ['#FFF3EE','#E8F7FD','#F0FFF0','#FFF9E6','#F3E8FF'];
+  list.innerHTML = trips.map((t, i) => `
+    <div class="mem-trip-card">
+      <div class="mem-trip-emoji" style="background:${bgColors[i % bgColors.length]}">${t.emoji || '✈️'}</div>
+      <div class="mem-trip-content">
+        <div class="mem-trip-name">${t.place || '旅行先'}</div>
+        <div class="mem-trip-date">${t.date || ''}</div>
+        <div class="mem-trip-stars">${'⭐'.repeat(t.rating || 0)}${'☆'.repeat(5 - (t.rating || 0))}</div>
+        <div class="mem-trip-tags">${(t.tags || []).map(tg => `<span class="mem-trip-tag">${tg}</span>`).join('')}</div>
+      </div>
+      ${t.photo ? `<img class="mem-trip-photo" src="${t.photo}" />` : `<div class="mem-trip-photo">🏞️</div>`}
+    </div>`).join('');
+}
+
+function loadTrips() {
+  try { return JSON.parse(localStorage.getItem('onlytravel_trips') || '[]'); }
+  catch { return []; }
+}
+
+function saveTrips(trips) {
+  localStorage.setItem('onlytravel_trips', JSON.stringify(trips));
+}
+
+function openRecordModal() {
+  recRating  = 0;
+  recPhotoData = null;
+  document.getElementById('recPlace').value = '';
+  document.getElementById('recDate').value  = '';
+  document.getElementById('photoPreview').style.display = 'none';
+  document.querySelectorAll('.star-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.modal-tag-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('recordModal').classList.add('open');
+}
+
+function closeRecordModal() {
+  document.getElementById('recordModal').classList.remove('open');
+}
+
+function setRating(n) {
+  recRating = n;
+  document.querySelectorAll('.star-btn').forEach((b, i) => {
+    b.classList.toggle('active', i < n);
+  });
+}
+
+function toggleRecTag(btn) {
+  btn.classList.toggle('selected');
+}
+
+function handlePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    recPhotoData = ev.target.result;
+    const prev = document.getElementById('photoPreview');
+    prev.src = recPhotoData;
+    prev.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveTrip() {
+  const place = document.getElementById('recPlace').value.trim();
+  const date  = document.getElementById('recDate').value;
+  const tags  = [...document.querySelectorAll('.modal-tag-btn.selected')].map(b => b.textContent.trim());
+  const tripEmojis = ['🏖️','🏔️','🌸','♨️','🏯','🌊','🍜','🎨','⛵','🦜'];
+  const trip = {
+    place,
+    date,
+    rating: recRating,
+    tags,
+    photo: recPhotoData,
+    emoji: tripEmojis[Math.floor(Math.random() * tripEmojis.length)],
+    savedAt: Date.now(),
+  };
+  const trips = loadTrips();
+  trips.unshift(trip);
+  saveTrips(trips);
+  closeRecordModal();
+  renderMemories();
+}
+
+// ========== クイック提案データ ==========
+// 超メジャー5都市（東京・大阪・京都・福岡・札幌）を意図的に外したニッチ旅先
+const proposals = {
+  ANPC: {
+    banner: {
+      title: "計画的に山を攻める人に、<span>京都の混雑は邪魔でしかない。</span>",
+      desc: "あなたの旅の喜びは「達成感」と「未踏ルートの開拓」。整備された観光地より、自分の足で踏み跡のない稜線を歩く時間にこそ価値がある。",
+    },
+    main: {
+      emoji: "⛰️", bg: "linear-gradient(160deg, #4A5568, #2D3748)",
+      pref: "長野県", name: "八ヶ岳山麓",
+      tagline: "複数の峰を戦略的に制覇する、計画派の聖地",
+      why: "八ヶ岳は「赤岳・硫黄岳・天狗岳」など個性の異なる峰が連なり、ルートの組み合わせが無限大。事前計画のしがいがある山域です。山小屋泊も豊富でコスパ◎。",
+      points: [
+        { icon: "🗺️", text: "編笠山・権現岳・赤岳など難易度別に峰を選べる多様なルート" },
+        { icon: "🌅", text: "早朝アタックで360度のモルゲンロートが拝める稜線" },
+        { icon: "🏠", text: "山小屋泊の料金は1泊2食で約8,000円〜とコスパ優秀" },
+      ],
+      tags: ["#登山", "#稜線歩き", "#計画派向け", "#山小屋泊"],
+      access: "新宿から特急で約2.5時間", budget: "2泊3日 ¥20,000〜",
+    },
+    subs: [
+      { emoji: "🌿", pref: "福島県", name: "安達太良山", desc: "「ほんとの空」詩人・智恵子が愛した山。ゴンドラ利用で初心者でも稜線へ。", tag: "体験×自然" },
+      { emoji: "🦅", pref: "徳島県", name: "剣山", desc: "四国第2峰。ノコギリ草が咲くお花畑と独特の山上台地が待つ異色の名山。", tag: "体験×自然" },
+    ]
+  },
+  ANPI: {
+    banner: {
+      title: "予算と計画があるなら、<span>誰も行けない秘境が狙い目。</span>",
+      desc: "あなたには「日本の最果て」に行く意志も予算もある。観光客が集まる有名地より、アクセスの壁が高い場所ほど、あなたにとっての価値が高い。",
+    },
+    main: {
+      emoji: "🦅", bg: "linear-gradient(160deg, #1A472A, #2D6A4F)",
+      pref: "北海道", name: "知床半島",
+      tagline: "手つかずの原生林とヒグマが共存するUNESCO世界自然遺産",
+      why: "知床は日本唯一の「陸から行けない場所」が多数存在するエリア。プレミアムな船上クルーズや上級者向けネイチャーツアーに投資することで、ほとんどの人が見られない絶景を独占できます。",
+      points: [
+        { icon: "🛥️", text: "知床岬クルーズは断崖絶壁とヒグマを船上から観察できる唯一の体験" },
+        { icon: "🌊", text: "カムイワッカ湯の滝：温泉が滝として流れる世界でここだけの光景" },
+        { icon: "🦊", text: "キタキツネ・エゾシカ・ヒグマが自然のまま生きる生態系をガイドと体験" },
+      ],
+      tags: ["#世界遺産", "#秘境", "#ネイチャーツアー", "#野生動物"],
+      access: "女満別空港から約1時間", budget: "3泊4日 ¥80,000〜",
+    },
+    subs: [
+      { emoji: "🌴", pref: "沖縄県", name: "西表島", desc: "日本最大の密林とマングローブ。ジャングルトレッキングとカヌーで秘瀑を目指す。", tag: "体験×自然" },
+      { emoji: "🌸", pref: "北海道", name: "礼文島", desc: "「花の浮島」と呼ばれ、日本最北の高山植物が咲き乱れる秘島。", tag: "体験×自然" },
+    ]
+  },
+  ANFC: {
+    banner: {
+      title: "「どこ行こう」が旅の始まりなら、<span>島が答えになる。</span>",
+      desc: "計画なしに動けるあなたに、時刻表を気にしなくていいほどゆっくりした島のリズムが合う。フェリーと民宿だけあれば、あとは直感に任せればいい。",
+    },
+    main: {
+      emoji: "⛵", bg: "linear-gradient(160deg, #1565C0, #1976D2)",
+      pref: "長崎県", name: "五島列島",
+      tagline: "教会巡りと青い海。フェリーで気ままに島から島へ",
+      why: "福江島・中通島など5つの主要島が点在する五島列島は、「今日は隣の島に行こう」が数千円のフェリーで実現する。世界遺産の教会群・透明度の高い海・地元の五島うどん。計画なしでも旅が勝手に動き出す場所。",
+      points: [
+        { icon: "⛪", text: "世界遺産認定の頭ヶ島天主堂など、ポルトガル文化が息づく教会群" },
+        { icon: "🌊", text: "透明度20m超の高浜海水浴場は日本の水浴場88選に選出" },
+        { icon: "🍜", text: "五島うどん（地獄炊き）は日本三大うどんのひとつ。500円で食べられる" },
+      ],
+      tags: ["#島旅", "#フェリー旅", "#世界遺産", "#即興旅行"],
+      access: "長崎港からフェリーで約1.5時間", budget: "2泊3日 ¥25,000〜",
+    },
+    subs: [
+      { emoji: "🏔️", pref: "島根県", name: "隠岐島", desc: "ユネスコ世界ジオパーク。フェリーと地元バスだけで、誰も知らない絶景に出会える離島。", tag: "体験×自然" },
+      { emoji: "🌅", pref: "沖縄県", name: "与那国島", desc: "日本最西端。台湾が見える断崖と、ナンダルマレ（仕事せず遊ぶ）文化が生きる島。", tag: "体験×自然" },
+    ]
+  },
+  ANFI: {
+    banner: {
+      title: "衝動と予算がある人に、<span>「本物の秘境リゾート」を。</span>",
+      desc: "気まぐれな行動力と惜しまない財布の組み合わせは最強。観光客向けの整備された場所より、まだ人が少なく自然が本物のまま残るプレミアムな離島があなたを待っている。",
+    },
+    main: {
+      emoji: "🦜", bg: "linear-gradient(160deg, #00695C, #00897B)",
+      pref: "鹿児島県", name: "奄美大島",
+      tagline: "UNESCO世界自然遺産×プライベートビーチ×固有種の楽園",
+      why: "2021年世界自然遺産登録。アマミノクロウサギ・ルリカケスなど日本にここしかいない固有種が生きる森と、熊本・白浜とは別次元のサンゴ礁の海が共存。自由に動ける脚力とお金があれば、島の本当の顔が見える。",
+      points: [
+        { icon: "🐇", text: "アマミノクロウサギ：奄美・徳之島だけに生息する天然記念物を夜間ツアーで観察" },
+        { icon: "🤿", text: "ハートロックや大浜海浜公園など、透明度が高くサンゴが豊富なシュノーケルスポット" },
+        { icon: "🍶", text: "奄美の黒糖焼酎・鶏飯（けいはん）は本土では本物に出会えない味" },
+      ],
+      tags: ["#世界遺産", "#固有種", "#プレミアム離島", "#ジャングル"],
+      access: "羽田から直行便で約2時間15分", budget: "3泊4日 ¥90,000〜",
+    },
+    subs: [
+      { emoji: "🏝️", pref: "沖縄県", name: "宮古島", desc: "透明度100%の与那覇前浜。ラグジュアリーリゾートとプライベートビーチの満点離島。", tag: "体験×自然" },
+      { emoji: "🐠", pref: "沖縄県", name: "石垣島", desc: "川平湾の絶景とプレミアムなグラスボート体験。黒島・竹富島への離島巡りも。", tag: "体験×自然" },
+    ]
+  },
+  AUPC: {
+    banner: {
+      title: "完璧な計画を持つ人に、<span>情報量が多い城下町を。</span>",
+      desc: "スポットのリストを作り、最適ルートを組む喜びがあなたにはある。それを活かすなら「見どころの密度」が高く、かつまだ混んでいない城下町が最適解。",
+    },
+    main: {
+      emoji: "🍎", bg: "linear-gradient(160deg, #C62828, #E53935)",
+      pref: "青森県", name: "弘前",
+      tagline: "日本一の桜城・りんご文化・洋館建築が詰まった情報密度MAX の城下町",
+      why: "弘前城の桜（約2,600本）は「日本一」と言われ、弘前市内には明治・大正期の洋館建築が25棟以上現存。事前にリストを作れば作るほど、歩くたびに発見がある計画派の楽園。",
+      points: [
+        { icon: "🌸", text: "弘前公園の約2,600本の桜。城が堀に浮かぶように見える「逆さ桜」は他にない絶景" },
+        { icon: "🏛️", text: "旧弘前市立図書館・旧東奥義塾外人教師館など歩いて巡れる明治洋館群" },
+        { icon: "🍎", text: "りんご生産量日本一の産地。弘前産のシードル・アップルパイは外せない" },
+      ],
+      tags: ["#桜の名所", "#洋館建築", "#城下町", "#りんご"],
+      access: "東京から新幹線＋特急で約3.5時間", budget: "2泊3日 ¥30,000〜",
+    },
+    subs: [
+      { emoji: "🦢", pref: "島根県", name: "松江", desc: "国宝・松江城と宍道湖の夕日。ラフカディオ・ハーンが愛した「日本情緒」が計画的に巡れる。", tag: "体験×都市" },
+      { emoji: "🏯", pref: "山口県", name: "萩", desc: "幕末志士の生家・松下村塾が徒歩圏内に集結。明治維新の起点を系統的に学べる。", tag: "体験×都市" },
+    ]
+  },
+  AUPI: {
+    banner: {
+      title: "カルチャーに投資できる人だけが、<span>本物のアートの島へ行ける。</span>",
+      desc: "旅のための文化予算を惜しまないあなたへ。世界水準のアートがそのまま自然の中に存在する島は、日本にここだけ。",
+    },
+    main: {
+      emoji: "🎨", bg: "linear-gradient(160deg, #4527A0, #5E35B1)",
+      pref: "香川県", name: "直島",
+      tagline: "瀬戸内海に浮かぶ、世界が認める現代アートの聖地",
+      why: "草間彌生の南瓜・ANDO建築のベネッセハウス・地中美術館など、世界水準のアートが島の自然と一体化している。計画的に予約し、予算をかけて訪れる価値が、他のどこよりも明確に存在する場所。",
+      points: [
+        { icon: "🟡", text: "草間彌生「南瓜」：瀬戸内の海をバックに佇む黄色い水玉のかぼちゃは世界的アイコン" },
+        { icon: "🏛️", text: "地中美術館：安藤忠雄設計。モネの絵画が自然光の中で見られる唯一の美術館" },
+        { icon: "🛏️", text: "ベネッセハウスに宿泊すると閉館後の美術館を独り占めできる" },
+      ],
+      tags: ["#現代アート", "#ANDO建築", "#アートの島", "#草間彌生"],
+      access: "高松港からフェリーで約50分", budget: "2泊3日 ¥60,000〜",
+    },
+    subs: [
+      { emoji: "🌊", pref: "香川県", name: "豊島（てしま）", desc: "棚田とアートが共存する島。豊島美術館は「建物そのものが作品」という唯一無二の体験。", tag: "体験×都市" },
+      { emoji: "🥇", pref: "石川県", name: "金沢", desc: "金沢21世紀美術館・兼六園・加賀友禅。文化体験の密度が日本屈指のコンパクト都市。", tag: "体験×都市" },
+    ]
+  },
+  AUFC: {
+    banner: {
+      title: "路地に吸い込まれる人に、<span>日本一の「路地の街」を。</span>",
+      desc: "Google Mapsを閉じて歩き始めると、いい場所にたどり着くあなた。その才能が最大限に活きる街が、日本にある。",
+    },
+    main: {
+      emoji: "🐱", bg: "linear-gradient(160deg, #37474F, #546E7A)",
+      pref: "広島県", name: "尾道",
+      tagline: "猫と坂道と古民家カフェ。路地に入るたびに別の顔を見せる街",
+      why: "斜面に密集する古民家が次々とリノベされ、個性的なカフェや雑貨店になっている。計画を立てれば立てるほど損をする街。「なんかいい」と思ったドアを開けると、予想を超えた空間が待っている。",
+      points: [
+        { icon: "🐱", text: "猫の細道：招き猫アートが100体以上並ぶ路地。猫たちが普通に暮らしている" },
+        { icon: "☕", text: "古民家をリノベしたカフェが坂の随所に。尾道プリンは外せない名物" },
+        { icon: "⛵", text: "向島・因島へ渡るフェリーは100円。気分で隣の島に逃げられる" },
+      ],
+      tags: ["#路地裏", "#猫の街", "#古民家カフェ", "#坂の街"],
+      access: "新幹線「新尾道」または山陽本線で便利", budget: "1泊2日 ¥15,000〜",
+    },
+    subs: [
+      { emoji: "🪟", pref: "滋賀県", name: "長浜", desc: "黒壁スクエア一帯の古い商家が今もガラス工房やカフェとして現役。琵琶湖沿いの港町。", tag: "体験×都市" },
+      { emoji: "🚢", pref: "福岡県", name: "門司港", desc: "大正ロマンのレトロ建築群が残る旧港町。バナナたたき売り発祥の地でもある。", tag: "体験×都市" },
+    ]
+  },
+  AUFI: {
+    banner: {
+      title: "「気づいたら高いものを買っていた」は、<span>正しい旅の使い方。</span>",
+      desc: "計画ゼロ・予算あり・都市好きのあなたに最適なのは、歩くだけで「欲しい！」が連発される工芸の街。財布を開ける快感が旅の主役になる。",
+    },
+    main: {
+      emoji: "🏺", bg: "linear-gradient(160deg, #BF360C, #D84315)",
+      pref: "岡山県", name: "倉敷美観地区",
+      tagline: "白壁の街で衝動買いが止まらない。工芸・デニム・インテリアの聖玉",
+      why: "江戸時代の白壁の町並みが今もそのまま残り、デニムの聖地・倉敷帆布・備前焼・アンティーク雑貨店が歩いた先に現れる。「気分で入った店で高いものを買う」が最高の思い出になる街。",
+      points: [
+        { icon: "👖", text: "児島デニムストリート：日本のジーンズ発祥地。一生モノのデニムが作れる体験工房も" },
+        { icon: "🪴", text: "備前焼・倉敷帆布など「倉敷でしか買えない」工芸品が街中に点在" },
+        { icon: "🎨", text: "大原美術館：日本初の西洋美術館。エル・グレコ・モネの本物が倉敷にある" },
+      ],
+      tags: ["#デニムの聖地", "#工芸ショッピング", "#白壁の街", "#衝動買い"],
+      access: "新大阪から新幹線＋在来線で約1時間", budget: "1泊2日 ¥30,000〜（買い物別）",
+    },
+    subs: [
+      { emoji: "🍶", pref: "佐賀県", name: "有田", desc: "有田焼の産地。窯元が直売するアウトレットで、百貨店の半額以下で本物の磁器が買える。", tag: "体験×都市" },
+      { emoji: "🌿", pref: "栃木県", name: "益子", desc: "年2回の陶器市には全国から作家が集結。掘り出し物を見つける喜びが旅の目的になる。", tag: "体験×都市" },
+    ]
+  },
+  RNPC: {
+    banner: {
+      title: "癒しにも計画と予算管理が必要なら、<span>温泉のリストを制覇しよう。</span>",
+      desc: "「また同じ温泉に行く」を卒業して、日本中の秘湯を系統的に攻略する旅へ。有名な温泉地ほど混んでいて、あなたの「静かに浸かりたい」が壊される。",
+    },
+    main: {
+      emoji: "♨️", bg: "linear-gradient(160deg, #1A237E, #283593)",
+      pref: "秋田県", name: "乳頭温泉郷",
+      tagline: "7つの秘湯・7色の泉質。雪深い山奥で独泉できる日本屈指の温泉地",
+      why: "鶴の湯・妙乃湯・黒湯など個性まったく異なる7つの源泉が山中に点在。「湯めぐり帖」を使えば効率よく全湯制覇できる。計画的に宿泊先を予約し、翌朝の湯巡りルートを組む——あなたのための温泉地。",
+      points: [
+        { icon: "🦢", text: "鶴の湯：白濁の混浴露天風呂が茅葺きの宿と一体化した、TVで何度も紹介の名湯" },
+        { icon: "📔", text: "「乳頭温泉郷湯めぐり帖」1,800円で7施設を順番に巡れる計画派向けシステム" },
+        { icon: "❄️", text: "冬は雪見露天風呂が最高潮。予約が取れれば宿も雪景色の中の古民家建築" },
+      ],
+      tags: ["#秘湯", "#湯めぐり", "#雪見露天風呂", "#計画的温泉攻略"],
+      access: "田沢湖駅からバスで約45分", budget: "2泊3日 ¥30,000〜",
+    },
+    subs: [
+      { emoji: "💎", pref: "島根県", name: "玉造温泉", desc: "古事記にも登場する「美肌の湯」。足湯めぐりマップで計画的に全スポット制覇できる。", tag: "癒し×自然" },
+      { emoji: "🌸", pref: "岐阜県", name: "下呂温泉", desc: "日本三名泉のひとつ。旅館のグレードと価格帯が幅広く、予算別の計画が立てやすい。", tag: "癒し×自然" },
+    ]
+  },
+  RNPI: {
+    banner: {
+      title: "「完全に静かな場所」に予算をかけるのは、<span>正しい贅沢の使い方。</span>",
+      desc: "都市の喧騒が遠ければ遠いほど、あなたの癒しの深さは増す。計画的に予約し、惜しまず投資する。そのための森がある。",
+    },
+    main: {
+      emoji: "🌲", bg: "linear-gradient(160deg, #1B5E20, #2E7D32)",
+      pref: "青森県", name: "奥入瀬渓流",
+      tagline: "水の音しか聞こえない渓流沿いの森。日本最高峰の森林リゾートが待つ",
+      why: "十和田湖から流れる奥入瀬渓流は14kmにわたる苔と滝の連続。渓流沿いに星野リゾートが展開する高級ホテルがあり、「早朝の霧の渓流を独り占め」という体験に見合う宿泊投資ができる。",
+      points: [
+        { icon: "🌊", text: "阿修羅の流れ・雲井の滝など14km沿岸に点在する滝と苔が作る別世界" },
+        { icon: "🍃", text: "渓流沿いのサイクリングと早朝ウォークは宿泊者専用ガイドツアーで楽しめる" },
+        { icon: "⭐", text: "渓流沿いの星野リゾートに泊まれば、閉鎖時間帯に誰もいない渓流を独占できる" },
+      ],
+      tags: ["#渓流", "#森林リゾート", "#苔の世界", "#朝霧"],
+      access: "新青森駅から送迎バスあり（約1.5時間）", budget: "2泊3日 ¥80,000〜",
+    },
+    subs: [
+      { emoji: "🌿", pref: "熊本県", name: "黒川温泉", desc: "山中に点在する30の露天風呂を入湯手形で巡る。宿泊費が高くても納得の秘湯感。", tag: "癒し×自然" },
+      { emoji: "❄️", pref: "栃木県", name: "湯西川温泉", desc: "かまくら祭りで有名な山奥の温泉地。冬の雪景色と古民家旅館の組み合わせが絶品。", tag: "癒し×自然" },
+    ]
+  },
+  RNFC: {
+    banner: {
+      title: "「ただ自然の中にいたい」なら、<span>目的地を決めなくていい島がある。</span>",
+      desc: "予算を抑えながら、気分のままに動けるあなたへ。自然に囲まれて、それ以外に何もない場所が最高の旅先になる。",
+    },
+    main: {
+      emoji: "🌬️", bg: "linear-gradient(160deg, #004D40, #00695C)",
+      pref: "島根県", name: "隠岐島",
+      tagline: "ユネスコ世界ジオパーク。「何もない」が最高の価値になる離島",
+      why: "本州から遠く離れた離島でありながら、ユネスコ世界ジオパークに認定された地質・生態の宝庫。観光客が少なく、フェリーと地元バスで気まぐれに動いていると、誰も知らない絶景に自然と辿り着く。",
+      points: [
+        { icon: "🌊", text: "ローソク島：海から突き出た一本岩に夕日が重なる瞬間は年に数日しか見られない" },
+        { icon: "🐎", text: "西ノ島の野生馬（島馬）が断崖の上を歩く光景はここだけの非日常" },
+        { icon: "🚌", text: "地元バスと徒歩で十分動ける。宿代は素泊まり3,000円からの民宿が豊富" },
+      ],
+      tags: ["#ジオパーク", "#離島", "#野生馬", "#ノープラン向き"],
+      access: "境港・松江からフェリーで約2〜3時間", budget: "2泊3日 ¥20,000〜",
+    },
+    subs: [
+      { emoji: "🚀", pref: "鹿児島県", name: "種子島", desc: "JAXAの射場がある宇宙の島。ロケット打ち上げに偶然居合わせたら一生の思い出。", tag: "癒し×自然" },
+      { emoji: "🏯", pref: "長崎県", name: "対馬", desc: "韓国より博多が遠い最果ての国境島。ツシマヤマネコと古代の神社が共存する秘境。", tag: "癒し×自然" },
+    ]
+  },
+  RNFI: {
+    banner: {
+      title: "ひとりで最高の旅館に泊まることは、<span>最も正しい贅沢のかたち。</span>",
+      desc: "説明しなくていい、気を遣わなくていい。気の向くままに移動して、気に入った場所の最高の宿に飛び込む。それを一人でできるのは、あなただけの特権。",
+    },
+    main: {
+      emoji: "🏯", bg: "linear-gradient(160deg, #4A148C, #6A1B9A)",
+      pref: "大分県", name: "湯布院",
+      tagline: "盆地の霧と金鱗湖。ひとりで最高の旅館に泊まるための聖地",
+      why: "早朝の金鱗湖の霧、湯の坪街道の小さな雑貨店、こだわりの高級旅館——湯布院はひとりで訪れるほど味わいが深い温泉地。由布岳を望む露天風呂で、誰とも話さず3時間過ごすことが最高の贅沢になる。",
+      points: [
+        { icon: "🌫️", text: "早朝の金鱗湖に立ち込める霧は幻想的。朝6時の一人散歩が湯布院の真骨頂" },
+        { icon: "🛁", text: "貸切露天付きの高級旅館が多い。一人泊可能な宿も充実している" },
+        { icon: "🥩", text: "豊後牛の一人しゃぶしゃぶは旅館の夕食の定番。惜しまず頼む価値がある" },
+      ],
+      tags: ["#高級旅館", "#一人旅歓迎", "#霧の温泉地", "#貸切露天"],
+      access: "博多から特急「ゆふいんの森」で約2時間", budget: "1泊2日 ¥40,000〜",
+    },
+    subs: [
+      { emoji: "🌊", pref: "兵庫県", name: "城崎温泉", desc: "7つの外湯を浴衣で巡る温泉文学の街。ひとり客を歓迎する高級旅館が揃う。", tag: "癒し×都市" },
+      { emoji: "🌸", pref: "石川県", name: "山代温泉", desc: "北陸の奥座敷。大正ロマンの古総湯で一人しっとり浸かる時間は値段以上の価値がある。", tag: "癒し×都市" },
+    ]
+  },
+  RUPC: {
+    banner: {
+      title: "「今日のカフェ」が旅の核心なら、<span>カフェ密度が高い街を選ぶべき。</span>",
+      desc: "事前リストを作り、予算内で最高のコーヒーを飲む。その積み重ねが旅になるあなたには、古い建物がリノベカフェに変わり続けている街が正解。",
+    },
+    main: {
+      emoji: "☕", bg: "linear-gradient(160deg, #4E342E, #6D4C41)",
+      pref: "長野県", name: "松本",
+      tagline: "国宝の城下にクラフトビールとスペシャルティコーヒーが集結した街",
+      why: "松本城周辺の古い土蔵や商家が次々とカフェ・ギャラリーに生まれ変わっている。「縄手通り」「中町通り」の2軸を歩くだけで、予算内の良質カフェ巡りが完結する計画しやすい街。",
+      points: [
+        { icon: "🏯", text: "松本城：現存12天守のひとつ。朝一番に入れば混雑なし。入場料700円" },
+        { icon: "☕", text: "Café 栞日・松本珈琲館など古民家を使ったスペシャルティコーヒーの名店が集中" },
+        { icon: "🍺", text: "クラフトビール醸造所が市内に複数あり。1杯500〜700円で地産ビールが飲める" },
+      ],
+      tags: ["#カフェ巡り", "#古民家リノベ", "#国宝の城", "#コスパ旅"],
+      access: "新宿から特急「あずさ」で約2.5時間", budget: "1泊2日 ¥18,000〜",
+    },
+    subs: [
+      { emoji: "🐱", pref: "広島県", name: "尾道", desc: "坂の上の古民家が次々とカフェに。500円のコーヒーと海の眺めが同時に手に入る。", tag: "癒し×都市" },
+      { emoji: "🌊", pref: "福岡県", name: "糸島", desc: "海沿いのロードサイドにおしゃれカフェが点在。車で回ると1日で10軒制覇できる。", tag: "癒し×都市" },
+    ]
+  },
+  RUPI: {
+    banner: {
+      title: "「ホテルで旅を語れる人」に、<span>泊まることが目的になる宿を。</span>",
+      desc: "旅先よりホテルを先に選ぶあなたには、デザインや体験の質で選ぶべき宿が存在する都市がある。リゾートでも温泉地でもない、都市の中の「宿体験」。",
+    },
+    main: {
+      emoji: "🏨", bg: "linear-gradient(160deg, #880E4F, #AD1457)",
+      pref: "静岡県", name: "熱海",
+      tagline: "昭和リゾートが令和のアートホテルに生まれ変わった、新・大人の温泉都市",
+      why: "かつての団体旅行の聖地・熱海が、今は「MOA美術館」「起雲閣」「熱海アートホテル」と、宿自体が体験になるユニークホテルに生まれ変わっている。予約すべき宿の情報が豊富で計画を立てる楽しさがある。",
+      points: [
+        { icon: "🎨", text: "MOA美術館：断崖の上の美術館から見る海のパノラマ。野々村仁清の国宝が見られる" },
+        { icon: "🛁", text: "眺望付きの客室露天風呂があるブティックホテルが急増中。部屋で完結できる" },
+        { icon: "🌅", text: "熱海サンビーチの朝日は美しい。早起きして朝海沿いを歩くと街の顔が変わる" },
+      ],
+      tags: ["#ブティックホテル", "#温泉都市", "#アートスポット", "#大人の休日"],
+      access: "東京から新幹線で最速35分", budget: "1泊2日 ¥40,000〜",
+    },
+    subs: [
+      { emoji: "⛵", pref: "京都府", name: "伊根", desc: "海に浮かぶ舟屋に泊まれる漁村。「舟屋の宿」は他のどこにも存在しない唯一の宿体験。", tag: "癒し×都市" },
+      { emoji: "🗻", pref: "山梨県", name: "富士河口湖", desc: "富士山が真正面に見えるデザインホテルが集中するエリア。景色に投資する宿選びができる。", tag: "癒し×都市" },
+    ]
+  },
+  RUFC: {
+    banner: {
+      title: "知らない飲み屋で隣の人と仲良くなりたいなら、<span>温泉地の夜が最強の舞台。</span>",
+      desc: "浴衣でぶらぶら歩き、自然と見知らぬ人と話し込む。そんな旅の始まりに最適な街は、混みすぎず、ゆるすぎる温泉地にある。",
+    },
+    main: {
+      emoji: "💨", bg: "linear-gradient(160deg, #BF360C, #E64A19)",
+      pref: "大分県", name: "別府",
+      tagline: "世界一の湧出量×昭和レトロ×地獄めぐり。すべてが安い温泉の巨城",
+      why: "日本中の温泉の約10%が別府に湧出している。「地獄めぐり」は入場料900円で観光できるが、それ以上に魅力なのが竹瓦温泉などの公衆浴場（100〜300円）。地元のおじちゃんと肩を並べて浸かる体験が別府の本質。",
+      points: [
+        { icon: "🔥", text: "血の池地獄・龍巻地獄など8種類の「地獄」を巡る観光ルートが存在する" },
+        { icon: "♨️", text: "竹瓦温泉の砂湯：浴衣を着たまま砂に埋められる体験は日本でも珍しい" },
+        { icon: "🐟", text: "関あじ・関さばは豊後水道産の超高級魚。居酒屋で一皿1,500円で食べられる" },
+      ],
+      tags: ["#地獄めぐり", "#昭和レトロ", "#激安公衆浴場", "#居酒屋文化"],
+      access: "博多から特急「ソニック」で約2時間", budget: "2泊3日 ¥20,000〜",
+    },
+    subs: [
+      { emoji: "🏮", pref: "愛媛県", name: "道後温泉", desc: "日本最古の温泉。夜の湯の町散歩は浴衣でぶらぶらするための街が完成している。", tag: "癒し×都市" },
+      { emoji: "🦀", pref: "兵庫県", name: "城崎温泉", desc: "7つの外湯を浴衣でハシゴする温泉文化が地元に根付いている。夜は飲み屋もにぎやか。", tag: "癒し×都市" },
+    ]
+  },
+  RUFI: {
+    banner: {
+      title: "「疲れたら最高のスパへ」を、<span>衝動のまま実行できる旅先がある。</span>",
+      desc: "計画なし・予算あり・癒し目的のあなたには、交通アクセスが良く、到着すればすぐに最高の体験が始まる場所が正解。",
+    },
+    main: {
+      emoji: "💆", bg: "linear-gradient(160deg, #880E4F, #C2185B)",
+      pref: "兵庫県", name: "城崎温泉",
+      tagline: "7つの外湯を浴衣でハシゴ。ひとり旅でも豊かすぎる温泉街の夜",
+      why: "城崎温泉は「外湯めぐり」という文化が街ごと整備されており、旅館にチェックインすると外湯めぐりパスがもらえる。計画なしに浴衣でぶらっと出て、気分で入る湯を決める——あなたのための仕組みがすでに完成している。",
+      points: [
+        { icon: "♨️", text: "さとの湯・御所の湯など7つの外湯それぞれに異なる泉質・建築の個性がある" },
+        { icon: "🦞", text: "松葉ガニのシーズン（11〜3月）は旅館の夕食が日本最高峰のカニ尽くしに" },
+        { icon: "🌊", text: "玄武洞：160万年前の地磁気逆転を記録した玄武岩の洞窟。ジオパークの教科書的存在" },
+      ],
+      tags: ["#外湯めぐり", "#浴衣でぶらり", "#高級旅館", "#カニシーズン"],
+      access: "大阪から特急「こうのとり」で約2時間15分", budget: "1泊2日 ¥50,000〜",
+    },
+    subs: [
+      { emoji: "🌸", pref: "石川県", name: "山代温泉", desc: "北陸の奥座敷。高級旅館とアートの融合が進み、衝動的に一番いい宿に泊まりたくなる街。", tag: "癒し×都市" },
+      { emoji: "🏯", pref: "大分県", name: "湯布院", desc: "霧の盆地にたたずむ。由布岳を望む貸切露天の高級旅館に衝動予約できる体制が整っている。", tag: "癒し×都市" },
+    ]
+  },
+};
+
+// ========== クイック提案 表示 ==========
+function showProposal(dnaMessage) {
+  // dnaAdjustedKey がセットされていればそちらを優先（パーソナライズ後）
+  const key = dnaAdjustedKey || calcType();
+  const data = proposals[key] || proposals['AUFC'];
+  const typeName = (typeMap[key] || typeMap['AUFC']).name.replace('\n', '');
+
+  // DNAメッセージバナー（パーソナライズ後のみ表示）
+  const existingDnaBanner = document.getElementById('dnaBanner');
+  if (existingDnaBanner) existingDnaBanner.remove();
+  if (dnaMessage) {
+    const banner = document.createElement('div');
+    banner.id = 'dnaBanner';
+    banner.style.cssText = 'background:linear-gradient(135deg,#4DB6E4,#1A73E8);color:white;padding:12px 16px;font-size:13px;font-weight:700;line-height:1.5;';
+    banner.textContent = dnaMessage;
+    document.getElementById('proposal').prepend(banner);
+  }
+
+  // バナー
+  document.getElementById('propBannerTitle').innerHTML = data.banner.title;
+  document.getElementById('propBannerDesc').textContent = data.banner.desc;
+
+  // メインカード
+  const m = data.main;
+  document.getElementById('propMainCard').innerHTML = `
+    <div class="prop-card-visual" style="background: ${m.bg}">
+      <div class="prop-card-visual-emoji">${m.emoji}</div>
+      <div class="prop-card-visual-overlay"></div>
+      <div class="prop-card-visual-bottom">
+        <div class="prop-card-location">
+          <div class="prop-card-pref">${m.pref}</div>
+          <div class="prop-card-name">${m.name}</div>
+        </div>
+        <div class="prop-rank-badge">✨ NO.1 PICK</div>
+      </div>
+    </div>
+    <div class="prop-card-body">
+      <div class="prop-card-tagline">${m.tagline}</div>
+      <div class="prop-why-title">🤖 なぜあなたに合うのか？</div>
+      <div class="prop-why-text">${m.why}</div>
+      <div class="prop-points">
+        ${m.points.map(p => `
+          <div class="prop-point-item">
+            <div class="prop-point-icon">${p.icon}</div>
+            <div class="prop-point-text">${p.text}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="prop-tags">
+        ${m.tags.map(t => `<span class="prop-tag">${t}</span>`).join('')}
+      </div>
+      <div class="prop-info-strip">
+        <div class="prop-info-item">
+          <div class="prop-info-label">🚄 アクセス</div>
+          <div class="prop-info-val">${m.access}</div>
+        </div>
+        <div class="prop-info-item">
+          <div class="prop-info-label">💰 目安予算</div>
+          <div class="prop-info-val">${m.budget}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // サブカード
+  document.getElementById('propSubGrid').innerHTML = data.subs.map(s => `
+    <div class="prop-sub-card">
+      <div class="prop-sub-emoji">${s.emoji}</div>
+      <div class="prop-sub-pref">${s.pref}</div>
+      <div class="prop-sub-name">${s.name}</div>
+      <div class="prop-sub-desc">${s.desc}</div>
+      <span class="prop-sub-tag"># ${s.tag}</span>
+    </div>
+  `).join('');
+
+  show('proposal');
+}
+</script>
+</body>
+</html>
